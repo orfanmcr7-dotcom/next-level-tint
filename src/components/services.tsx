@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 
-import { services, shades } from "@/content";
+import { coating, services, shades } from "@/content";
 
 type Fact = { label: string; value: string };
 
@@ -133,6 +133,19 @@ function WrapFinishes() {
   );
 }
 
+function CoatingPhoto() {
+  const p = coating.product;
+  return (
+    <figure className="coat-photo">
+      <img src="media/ceramic-pro-9h.jpg" width={800} height={1000} alt={p.photoAlt} loading="lazy" decoding="async" />
+      <figcaption className="mt-4">
+        <span className="font-semibold">{p.name}</span>
+        <span className="text-muted"> · {p.note}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
 export function Services() {
   const { tint, ppf, wraps } = services;
   return (
@@ -158,6 +171,20 @@ export function Services() {
       <ServiceBand id={wraps.id} title={wraps.title} intro={wraps.intro} aside={<WrapFinishes />} facts={wraps.facts}>
         <h3 className="mb-3 text-sm text-faint">What we wrap</h3>
         <ItemList items={wraps.options} />
+      </ServiceBand>
+
+      <ServiceBand id={coating.id} title={coating.title} intro={coating.intro} aside={<CoatingPhoto />} facts={coating.facts}>
+        <h3 className="mb-3 text-sm text-faint">What it does</h3>
+        <ItemList items={coating.does} />
+        <h3 className="mt-8 mb-3 text-sm text-faint">What it won't do</h3>
+        <ul className="grid gap-2">
+          {coating.doesnt.map((d) => (
+            <li key={d} className="flex gap-3 leading-relaxed text-muted">
+              <span className="mt-[0.7em] h-px w-3 flex-none bg-faint" aria-hidden="true" />
+              {d}
+            </li>
+          ))}
+        </ul>
       </ServiceBand>
     </>
   );

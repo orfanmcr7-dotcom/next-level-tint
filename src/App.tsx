@@ -4,6 +4,7 @@ import { Nav } from "@/components/nav";
 import { Quote } from "@/components/quote";
 import { Services } from "@/components/services";
 import { Stage } from "@/components/stage";
+import { Work } from "@/components/work";
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
       <main>
         <Stage />
         <Services />
+        <Work />
         <Process />
         <Faq />
         <Quote />

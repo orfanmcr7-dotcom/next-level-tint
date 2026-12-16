@@ -20,7 +20,7 @@ export function Process() {
         </ol>
 
         <h3 className="mt-16 text-lg font-semibold">Aftercare</h3>
-        <ul className="mt-4 grid gap-4 md:grid-cols-3">
+        <ul className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {process.aftercare.map((a) => (
             <li key={a.title} className="panel">
               <h4 className="font-semibold">{a.title}</h4>

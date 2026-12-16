@@ -34,7 +34,8 @@ export const nav = {
     { href: "#tint", label: "Window tint" },
     { href: "#ppf", label: "PPF" },
     { href: "#wraps", label: "Wraps" },
-    { href: "#process", label: "How it works" },
+    { href: "#coating", label: "Coating" },
+    { href: "#work", label: "Our work" },
     { href: "#faq", label: "FAQ" },
   ],
   cta: { href: "#quote", label: "Get a free quote" },
@@ -42,7 +43,7 @@ export const nav = {
 
 export const hero = {
   words: ["Tint.", "PPF.", "Wraps."],
-  sub: "Ceramic window tint, clear paint protection film and color-change vinyl, cut to your car's exact pattern and installed by hand.",
+  sub: "Ceramic window tint, paint protection film, vinyl wraps and Ceramic Pro coating, fitted to your car by hand.",
   primary: { href: "#quote", label: "Get a free quote" },
   scrollHint: "Scroll to see each one on the car",
 };
@@ -160,6 +161,84 @@ export const services = {
   },
 };
 
+/**
+ * Ceramic coating. The shop uses Ceramic Pro 9H (photo supplied by the shop).
+ * Claims stay general: no certification, warranty term or price until the shop confirms them.
+ */
+export const coating = {
+  id: "coating",
+  title: "Ceramic coating",
+  intro:
+    "A liquid nanoceramic layer that bonds to the clear coat and hardens. Paint gets deeper gloss, water beads and sheets off, and dirt has a harder time sticking, so every wash is quicker.",
+  product: {
+    name: "Ceramic Pro 9H",
+    note: "The coating we use on paint.",
+    photoAlt: "A 50 ml bottle of Ceramic Pro 9H nanoceramic coating held in an open hand in the shop",
+  },
+  does: [
+    { name: "Gloss", note: "A glassy, deeper shine that lasts far longer than wax or sealant." },
+    { name: "Water beading", note: "Rain and wash water bead up and run off, taking light dirt with them." },
+    { name: "Easier washing", note: "Bug splatter, tar and bird droppings release instead of etching in." },
+    { name: "UV and chemicals", note: "A barrier against sun fade, oxidation and harsh cleaners." },
+  ],
+  doesnt: [
+    "Stop rock chips or door dings. That's what PPF is for.",
+    "Fix swirls or scratches. The paint gets corrected before it's coated.",
+    "Make the car self-cleaning. It still needs a gentle wash.",
+  ],
+  facts: [
+    { label: "Typical turnaround", value: "1–3 days with prep" },
+    { label: "Coating", value: "Ceramic Pro 9H" },
+    { label: "Pairs well with", value: "PPF up front" },
+  ],
+};
+
+/**
+ * The shop's own footage. Captions describe only what's on screen.
+ * Files live in public/media; posters are each clip's first frame.
+ */
+export const work = {
+  id: "work",
+  title: "From the shop floor",
+  intro: "Real jobs, filmed in our bays. No stock photos.",
+  clips: [
+    {
+      src: "media/ppf-truck.mp4",
+      poster: "media/ppf-truck.jpg",
+      tag: "PPF",
+      title: "Clear film over factory graphics",
+      body: "PPF going on wet. The slip solution lets the film float into place before it's squeegeed down.",
+    },
+    {
+      src: "media/satin-hood.mp4",
+      poster: "media/satin-hood.jpg",
+      tag: "Satin",
+      title: "Satin stripe on a gloss-black hood",
+      body: "Satin film turns part of a gloss panel flat, for a two-tone look with no paint involved.",
+    },
+    {
+      src: "media/stripes-charger.mp4",
+      poster: "media/stripes-charger.jpg",
+      tag: "Stripes",
+      title: "White stripes on a blue Charger",
+      body: "Dual stripes run over the hood, through the grille and down the bumper.",
+    },
+  ],
+  wall: {
+    src: "media/film-wall.mp4",
+    poster: "media/film-wall.jpg",
+    title: "The film wall",
+    body: "What's on our shelves right now.",
+    brands: [
+      { name: "Ceramic Pro", note: "Coatings" },
+      { name: "KAVACA", note: "Paint protection and window film" },
+      { name: "LLumar", note: "Window film" },
+    ],
+  },
+  pause: "Pause video",
+  play: "Play video",
+};
+
 export const process = {
   title: "How a job goes",
   steps: [
@@ -184,6 +263,7 @@ export const process = {
     { title: "Window tint", body: "Keep the windows up for 3–5 days. A little haze or small water pockets are normal while it cures." },
     { title: "PPF", body: "Wait a few days before the first wash, and keep pressure-washer tips away from the film's edges." },
     { title: "Wraps", body: "Hand wash only for the first week. No abrasive polish or wax on satin and matte finishes." },
+    { title: "Ceramic coating", body: "Keep it dry for the first day and skip washing for about a week while the coating cures." },
   ],
 };
 
@@ -211,6 +291,10 @@ export const faq = {
       a: "Quality cast vinyl comes off factory paint cleanly. Repainted panels or areas with chips can lift when vinyl is removed, so we inspect the paint first and tell you about any risk.",
     },
     {
+      q: "Ceramic coating or PPF?",
+      a: "They do different jobs. PPF is a physical layer that takes rock chips; a coating is a hard, slick layer that keeps paint glossy and easy to clean. Many owners do both: PPF on the front, coating over the whole car, film included.",
+    },
+    {
       q: "Can I put PPF and a wrap on the same car?",
       a: "Yes. The usual order is the wrap first for the color, then PPF over high-impact areas like the bumper and hood. We'll plan the layers together.",
     },
@@ -220,7 +304,7 @@ export const faq = {
 export const quote = {
   title: "Get a free quote",
   intro: "Tell us about the car and what you'd like done. We'll reply with options and a price.",
-  services: ["Window tint", "Paint protection film", "Vinyl wrap", "Not sure yet"],
+  services: ["Window tint", "Paint protection film", "Vinyl wrap", "Ceramic coating", "Not sure yet"],
   shadeOptions: ["Not sure", "70%", "50%", "35%", "20%", "5%"],
   submit: "Send my request",
   // Shown when no quoteEndpoint is set: the request can't be emailed from the page.
@@ -231,5 +315,5 @@ export const quote = {
 };
 
 export const footer = {
-  tagline: "Window tint, paint protection film and vinyl wraps.",
+  tagline: "Window tint, paint protection film, vinyl wraps and ceramic coating.",
 };
