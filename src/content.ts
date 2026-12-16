@@ -12,7 +12,7 @@ export const business = {
   phone: "(571) 346-9499",
   phoneHref: "tel:+15713469499",
   smsHref: "sms:+15713469499",
-  // TO CONFIRM: street number read from a small screenshot.
+  // Read from a screenshot of the shop's current site.
   street: "25350 Pleasant Valley Rd #120",
   locality: "Chantilly",
   region: "VA",
@@ -245,6 +245,22 @@ export const work = {
   play: "Play video",
 };
 
+/**
+ * Word for word from the shop's current site. Only the part of the review that was
+ * fully readable is used, and the reviewer's name was too small to read reliably,
+ * so the car and the job stand in for it. Add more here as { quote, stars, source }.
+ */
+export const reviews = {
+  title: "What our clients say",
+  items: [
+    {
+      quote: "Had my 2021 Ford Mustang tinted at Next Level Tint and I am completely blown away by the results!",
+      stars: 5,
+      source: "2021 Ford Mustang, window tint",
+    },
+  ],
+};
+
 export const process = {
   title: "How a job goes",
   steps: [
@@ -309,7 +325,7 @@ export const faq = {
 
 export const quote = {
   title: "Get a free quote",
-  intro: "Tell us about the car and what you'd like done. We'll reply with options and a price.",
+  intro: "Revamp your ride and hit the streets in style. Tell us about the car and what you'd like done, and we'll reply with options and a price.",
   services: ["Window tint", "Paint protection film", "Vinyl wrap", "Ceramic coating", "Not sure yet"],
   shadeOptions: ["Not sure", "70%", "50%", "35%", "20%", "5%"],
   submit: "Send my request",

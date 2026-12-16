@@ -2,6 +2,7 @@ import { Footer } from "@/components/footer";
 import { Faq, Process } from "@/components/info";
 import { Nav } from "@/components/nav";
 import { Quote } from "@/components/quote";
+import { Reviews } from "@/components/reviews";
 import { Services } from "@/components/services";
 import { Stage } from "@/components/stage";
 import { Work } from "@/components/work";
@@ -20,6 +21,7 @@ export default function App() {
         <Stage />
         <Services />
         <Work />
+        <Reviews />
         <Process />
         <Faq />
         <Quote />

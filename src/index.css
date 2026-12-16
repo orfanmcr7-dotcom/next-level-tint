@@ -657,6 +657,17 @@
     }
   }
 
+  /* Reviews */
+  .review-quote {
+    margin: 0;
+    max-width: 30ch;
+    font-size: clamp(26px, 3.2vw, 42px);
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
   /* Coating photo */
   .coat-photo {
     max-width: 460px;
