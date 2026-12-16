@@ -61,7 +61,7 @@ export function Footer() {
         </div>
         <Wordmark />
         <p className="mt-6 text-sm text-faint">
-          © {YEAR} {business.name}
+          © {YEAR} {business.legalName}
         </p>
       </div>
     </footer>

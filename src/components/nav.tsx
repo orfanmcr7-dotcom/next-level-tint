@@ -11,7 +11,7 @@ export function Logo({ className = "" }: { className?: string }) {
         <path d="M7 22 L13 10 H17.5 L11.5 22 Z" fill="#eef2f6" />
       </svg>
       <span className="display text-[15px] leading-none font-extrabold tracking-[-0.01em] whitespace-nowrap">
-        Next Level <span className="text-muted">Tint</span>
+        Next Level <span className="brand-grad">Tint</span>
       </span>
     </a>
   );

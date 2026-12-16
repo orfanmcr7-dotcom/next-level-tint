@@ -2,8 +2,31 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
+import { business, footer } from "./content";
 
 document.documentElement.classList.add("js");
+
+// Shop details for search engines, built from the same content file as the page.
+const ld = document.createElement("script");
+ld.type = "application/ld+json";
+ld.textContent = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "AutomotiveBusiness",
+  name: business.legalName,
+  alternateName: business.name,
+  description: footer.tagline,
+  telephone: business.phoneHref.replace("tel:", ""),
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: business.street,
+    addressLocality: business.locality,
+    addressRegion: business.region,
+    postalCode: business.postalCode,
+    addressCountry: "US",
+  },
+  openingHoursSpecification: [{ "@type": "OpeningHoursSpecification", dayOfWeek: business.openingHours.days, opens: business.openingHours.opens, closes: business.openingHours.closes }],
+});
+document.head.append(ld);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

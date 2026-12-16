@@ -164,6 +164,9 @@ export function Quote() {
               </span>
             ))}
           </address>
+          <a href={business.mapsHref} className="mt-1 inline-block text-muted underline decoration-line underline-offset-4 hover:text-fog">
+            Get directions
+          </a>
 
           <h3 className="mt-8 text-sm text-faint">Hours</h3>
           <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
@@ -179,7 +182,6 @@ export function Quote() {
               Instagram
             </a>
           )}
-          <p className="mt-8 border-t border-line pt-4 text-[13px] text-faint">{business.sampleNote}</p>
         </aside>
       </div>
     </section>

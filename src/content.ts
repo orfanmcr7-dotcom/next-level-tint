@@ -1,24 +1,30 @@
 /**
  * Every word on the site lives in this file, so updating the business is one edit.
  *
- * SAMPLE marks a stand-in. Replace those with the shop's real details before the
- * site goes live. Prices, reviews and job counts are deliberately left out until
- * the shop supplies real ones.
+ * Contact details come from the shop's current website. Prices, reviews and job
+ * counts are deliberately left out until the shop supplies real ones.
  */
 
 export const business = {
   name: "Next Level Tint",
-  // SAMPLE: phone, address and hours.
-  phone: "(555) 010-0199",
-  phoneHref: "tel:+15550100199",
-  smsHref: "sms:+15550100199",
-  address: ["1200 Commerce Dr, Suite 4", "Springfield"],
+  legalName: "Next Level Tint & Vinyl Aesthetics",
+  city: "Chantilly, VA",
+  phone: "(571) 346-9499",
+  phoneHref: "tel:+15713469499",
+  smsHref: "sms:+15713469499",
+  // TO CONFIRM: street number read from a small screenshot.
+  street: "25350 Pleasant Valley Rd #120",
+  locality: "Chantilly",
+  region: "VA",
+  postalCode: "20152",
+  address: ["25350 Pleasant Valley Rd #120", "Chantilly, VA 20152"],
+  mapsHref: "https://www.google.com/maps/search/?api=1&query=25350%20Pleasant%20Valley%20Rd%20%23120%2C%20Chantilly%2C%20VA%2020152",
   hours: [
-    ["Mon – Fri", "9:00 am – 6:00 pm"],
-    ["Saturday", "10:00 am – 3:00 pm"],
-    ["Sunday", "Closed"],
+    ["Mon – Sat", "9:00 am – 6:00 pm"],
+    ["Sunday", "By appointment"],
   ] as const,
-  sampleNote: "Sample phone, address and hours. Replace them in src/content.ts.",
+  /** Machine-readable opening hours for search engines (Sunday is by appointment). */
+  openingHours: { days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], opens: "09:00", closes: "18:00" },
   // Optional: leave empty to hide.
   email: "",
   instagram: "",
@@ -43,7 +49,7 @@ export const nav = {
 
 export const hero = {
   words: ["Tint.", "PPF.", "Wraps."],
-  sub: "Ceramic window tint, paint protection film, vinyl wraps and Ceramic Pro coating, fitted to your car by hand.",
+  sub: "Ceramic window tint, PPF, vinyl wraps and Ceramic Pro coating in Chantilly, VA, fitted to your car by hand.",
   primary: { href: "#quote", label: "Get a free quote" },
   scrollHint: "Scroll to see each one on the car",
 };
@@ -54,7 +60,7 @@ export const shades = [
   { vlt: 50, name: "Light", note: "A subtle smoke that cuts glare." },
   { vlt: 35, name: "Medium", note: "Noticeably darker, still easy to see out at night." },
   { vlt: 20, name: "Dark", note: "Real privacy from outside the car." },
-  { vlt: 5, name: "Limo", note: "Maximum privacy. Usually legal on rear glass only." },
+  { vlt: 5, name: "Limo", note: "Maximum privacy. In Virginia, only behind the driver on SUVs and pickups." },
 ] as const;
 
 export const stage = {
@@ -111,7 +117,7 @@ export const services = {
       { label: "Warranty", value: "Manufacturer-backed" },
     ],
     legal:
-      "Tint limits are set by each state and differ for front, rear and windshield glass. We check your state's limits before we cut.",
+      "Virginia sets separate limits for front side windows, rear windows and the windshield, and SUVs and pickups can go darker behind the driver than cars. We'll tell you exactly what's legal on yours before we cut.",
   },
   ppf: {
     id: "ppf",
@@ -276,7 +282,7 @@ export const faq = {
     },
     {
       q: "How dark can I legally go?",
-      a: "It depends on your state and on which window. Front side windows are usually the most restricted, rear windows often allow darker film, and most windshields only allow a strip at the top. We check your state's limits before we cut.",
+      a: "In Virginia it depends on the window and the vehicle. Front side windows have the strictest limit, SUVs and pickups can go darker behind the driver than sedans and coupes, and the windshield only takes a strip at the top. We check the rules for your car before we cut.",
     },
     {
       q: "When can I roll my windows down?",
@@ -315,5 +321,5 @@ export const quote = {
 };
 
 export const footer = {
-  tagline: "Window tint, paint protection film, vinyl wraps and ceramic coating.",
+  tagline: "Premium vehicle wraps, window tinting, PPF, ceramic coating and custom services in Chantilly, VA.",
 };
