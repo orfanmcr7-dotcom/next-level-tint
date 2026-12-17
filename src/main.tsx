@@ -15,6 +15,8 @@ ld.textContent = JSON.stringify({
   name: business.legalName,
   alternateName: business.name,
   description: footer.tagline,
+  url: business.site,
+  image: `${business.site}og.jpg`,
   telephone: business.phoneHref.replace("tel:", ""),
   address: {
     "@type": "PostalAddress",

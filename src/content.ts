@@ -8,6 +8,8 @@
 export const business = {
   name: "Next Level Tint",
   legalName: "Next Level Tint & Vinyl Aesthetics",
+  /** The live address (custom domain on GitHub Pages). Also in index.html, robots.txt and sitemap.xml. */
+  site: "https://motinting.com/",
   city: "Chantilly, VA",
   phone: "(571) 346-9499",
   phoneHref: "tel:+15713469499",
