@@ -4,8 +4,9 @@ import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
-import { Car } from "@/components/car";
-import { CAR_VIEWBOX, PPF_POINTS } from "@/lib/car-geometry";
+import { PhotoCar } from "@/components/photo-car";
+import { CAR } from "@/lib/car-photo";
+import { DOOR_MAX_DEG, doorFacing, doorShadowPath, doorTransform } from "@/lib/door";
 import { hero, shades, stage } from "@/content";
 
 gsap.registerPlugin(ScrollTrigger, DrawSVGPlugin, SplitText);
@@ -20,7 +21,9 @@ function shadeFor(vlt: number) {
   return { label: `${Math.round(vlt)}%`, name: nearest.name, vlt: nearest.vlt };
 }
 
-const pct = (v: number, start: number, size: number) => `${(((v - start) / size) * 100).toFixed(2)}%`;
+const pct = (v: number, size: number) => `${((v / size) * 100).toFixed(2)}%`;
+/** Film darkness on the glass layer: 0 at factory glass, 1 at limo. */
+const tintFor = (vlt: number) => Math.max(0, Math.min(1, (FACTORY_VLT - vlt) / (FACTORY_VLT - 5)));
 
 export function Stage() {
   const root = useRef<HTMLElement>(null);
@@ -34,12 +37,30 @@ export function Stage() {
     const vltValue = q(".vlt-value")[0] as HTMLElement;
     const vltName = q(".vlt-name")[0] as HTMLElement;
     const ticks = q(".vlt-tick") as HTMLElement[];
-    const tint = el.querySelector<SVGElement>(".car-tint")!;
-    const interior = el.querySelector<SVGElement>(".car-interior")!;
+    const plate = q(".car-plate")[0] as HTMLElement;
+    const door = q(".car-door")[0] as HTMLElement;
+    const aperture = q(".car-aperture")[0] as HTMLElement;
+    const doorShadow = el.querySelector<SVGSVGElement>(".door-shadow")!;
+    const doorShadowShape = doorShadow.querySelector("path")!;
+    const doorDim = q(".door-dim")[0] as HTMLElement;
+    const doorSheen = q(".door-sheen")[0] as HTMLElement;
+
+    // Door: perspective-correct swing, its shadow on the floor and the reflection sliding across it.
+    const renderDoor = (deg: number) => {
+      const open = deg > 0.05;
+      door.style.transform = doorTransform(deg);
+      door.style.visibility = aperture.style.visibility = open ? "visible" : "hidden";
+      const k = Math.sin((deg * Math.PI) / 180) / Math.sin((DOOR_MAX_DEG * Math.PI) / 180);
+      doorShadowShape.setAttribute("d", open ? doorShadowPath(deg) : "");
+      doorShadow.style.opacity = (0.55 * k).toFixed(3);
+      const facing = doorFacing(deg) - doorFacing(0);
+      doorDim.style.opacity = (0.85 * k).toFixed(3);
+      doorSheen.style.opacity = (Math.sin(Math.PI * Math.min(1, deg / DOOR_MAX_DEG)) * 0.9).toFixed(3);
+      doorSheen.style.backgroundPosition = `${(100 - facing * 260).toFixed(1)}% 0`;
+    };
 
     const applyVlt = (vlt: number) => {
-      tint.setAttribute("opacity", Math.min(0.96, 1.02 - vlt / 100).toFixed(3));
-      interior.setAttribute("opacity", Math.max(0, Math.min(1, (vlt - 5) / 75)).toFixed(3));
+      plate.style.setProperty("--tint", tintFor(vlt).toFixed(3));
       const s = shadeFor(vlt);
       vltValue.textContent = s.label;
       vltName.textContent = s.name;
@@ -58,32 +79,50 @@ export function Stage() {
         if (!motion) {
           // Reduced motion: show the finished car, no scrubbing.
           applyVlt(20);
-          gsap.set(".car-wrap-rect", { attr: { x: 60, width: 1120 } });
-          gsap.set(".car-ppf-film", { opacity: 1 });
+          renderDoor(0);
+          gsap.set(plate, { "--wrap": 108 });
+          gsap.set(".car-ppf-gloss", { opacity: 1 });
           return;
         }
 
         el.classList.add("staged");
-        const state = { vlt: FACTORY_VLT };
+        const state = { vlt: FACTORY_VLT, door: 0 };
         applyVlt(state.vlt);
+        renderDoor(0);
+        const doorTo = (deg: number, at: number, duration: number, ease: string) =>
+          tl.to(state, { door: deg, duration, ease, onUpdate: () => renderDoor(state.door) }, at);
         const vltTo = (vlt: number, at: number) =>
           tl.to(state, { vlt, duration: 0.35, ease: "power2.inOut", onUpdate: () => applyVlt(state.vlt) }, at);
         const card = (id: string) => `.beat-card[data-beat="${id}"]`;
         const word = (id: string) => `.hero-word[data-beat="${id}"]`;
-        const zoom = small ? 1.55 : 1.14;
+        // Zoom in as far as the screen allows: the tyres stay put and the roof must stay below the copy.
+        const fitZoom = (want: number) => () => {
+          const pin = q(".stage-pin")[0].getBoundingClientRect();
+          const box = q(".car-box")[0].getBoundingClientRect();
+          const copy = q(".stage-progress")[0].getBoundingClientRect().bottom - pin.top;
+          const tyre = box.top - pin.top + (box.height * 315) / 335;
+          const roof = box.top - pin.top + (box.height * 10) / 335;
+          return Math.max(1, Math.min(want, (tyre - copy - 12) / (tyre - roof)));
+        };
+        const zoom = fitZoom(small ? 1.45 : 1.22);
 
         const tl = gsap.timeline({
           defaults: { ease: "power2.inOut" },
-          scrollTrigger: { trigger: el, start: "top top", end: "bottom bottom", scrub: 0.6 },
+          scrollTrigger: { trigger: el, start: "top top", end: "bottom bottom", scrub: 0.6, invalidateOnRefresh: true },
         });
 
         // Intro gives way to the tint beat.
         tl.to(".hero-intro", { autoAlpha: 0, y: -24, duration: 0.5 }, 0.1)
           .to([word("ppf"), word("wrap")], { opacity: 0.2, duration: 0.5 }, 0.15)
           .fromTo(card("tint"), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.5 }, 0.45)
-          .to(".car-cam", { scale: zoom, transformOrigin: "52% 30%", duration: 0.9 }, 0.3);
+          .to(".car-cam", { scale: zoom, transformOrigin: "70% 94%", duration: 1.1 }, 0.3)
+          .fromTo(plate, { "--glint": -30 }, { "--glint": 130, duration: 1.8, ease: "sine.inOut" }, 0.3);
 
-        // Window tint: step through each shade and hold on it.
+        // Window tint: the driver's door swings open, the film goes on shade by shade, the door shuts,
+        // then the camera eases back so every window is in view for the darkest shades.
+        doorTo(DOOR_MAX_DEG, 0.85, 1.15, "sine.inOut");
+        doorTo(0, 2.55, 0.85, "power2.inOut");
+        tl.to(".car-cam", { scale: fitZoom(small ? 1.2 : 1.1), transformOrigin: "62% 94%", duration: 0.9 }, 3.2);
         STEPS.forEach((v, i) => vltTo(v, 0.95 + i * 0.7));
 
         // PPF.
@@ -91,11 +130,11 @@ export function Stage() {
           .to(word("tint"), { opacity: 0.2, duration: 0.4 }, 4.5)
           .to(word("ppf"), { opacity: 1, duration: 0.4 }, 4.5)
           .fromTo(card("ppf"), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.4 }, 4.7)
-          .to(".car-cam", { transformOrigin: "84% 62%", duration: 0.8 }, 4.5)
+          .to(".car-cam", { scale: zoom, transformOrigin: "22% 94%", duration: 0.9 }, 4.5)
           .fromTo(".car-ppf-outline", { drawSVG: "0%", opacity: 1 }, { drawSVG: "100%", duration: 1, ease: "power1.inOut" }, 4.9)
           .fromTo(".ppf-label", { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.3, stagger: 0.12 }, 5.3)
-          .fromTo(".car-ppf-sweep", { x: 0 }, { x: -640, duration: 1.1, ease: "power1.inOut" }, 5.7)
-          .to(".car-ppf-film", { opacity: 1, duration: 0.9 }, 5.9)
+          .fromTo(plate, { "--ppf": 130 }, { "--ppf": -30, duration: 1.2, ease: "power1.inOut" }, 5.7)
+          .to(".car-ppf-gloss", { opacity: 1, duration: 0.9 }, 5.9)
           .to(".ppf-label", { autoAlpha: 0, duration: 0.3 }, 6.9)
           .to(".car-ppf-outline", { opacity: 0, duration: 0.4 }, 6.9);
 
@@ -104,11 +143,11 @@ export function Stage() {
           .to(word("ppf"), { opacity: 0.2, duration: 0.4 }, 7.1)
           .to(word("wrap"), { opacity: 1, duration: 0.4 }, 7.1)
           .fromTo(card("wrap"), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.4 }, 7.3)
-          .to(".car-cam", { scale: 1, duration: 0.7 }, 7.1)
-          .to(".car-wrap-rect", { attr: { x: 60, width: 1120 }, duration: 1.5, ease: "power1.inOut" }, 7.5)
-          .to(".car-squeegee", { attr: { x: 60 }, duration: 1.5, ease: "power1.inOut" }, 7.5)
-          .fromTo(".car-squeegee", { opacity: 0 }, { opacity: 0.9, duration: 0.15 }, 7.5)
-          .to(".car-squeegee", { opacity: 0, duration: 0.2 }, 8.85);
+          .to(".car-cam", { scale: 1, transformOrigin: "50% 94%", duration: 0.8 }, 7.1)
+          .fromTo(plate, { "--wrap": -8 }, { "--wrap": 108, duration: 1.5, ease: "power1.inOut" }, 7.5)
+          .fromTo(".car-squeegee", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 7.5)
+          .to(".car-squeegee", { opacity: 0, duration: 0.2 }, 8.85)
+          .fromTo(plate, { "--glint": -30 }, { "--glint": 130, duration: 1.6, ease: "sine.inOut" }, 8.9);
 
         // All three together.
         tl.to(card("wrap"), { autoAlpha: 0, y: -24, duration: 0.4 }, 9.25)
@@ -139,8 +178,6 @@ export function Stage() {
 
     return () => mm.revert();
   }, []);
-
-  const vb = CAR_VIEWBOX;
 
   return (
     <section id="top" ref={root} className="stage" aria-label="Window tint, PPF and wraps on a car">
@@ -219,12 +256,12 @@ export function Stage() {
             <div className="car-box">
               <div className="car-in h-full w-full">
                 <div className="car-cam relative h-full w-full">
-                  <Car className="block h-full w-full" />
-                  {PPF_POINTS.map((p, i) => (
+                  <PhotoCar label={stage.carAlt} />
+                  {CAR.labels.map((p, i) => (
                     <span
                       key={stage.ppfLabels[i]}
                       className={`ppf-label ${p.side === "left" ? "is-left" : ""}`}
-                      style={{ left: pct(p.x, vb.x, vb.w), top: pct(p.y, vb.y, vb.h) }}
+                      style={{ left: pct(p.x, CAR.view.w), top: pct(p.y, CAR.view.h) }}
                     >
                       {stage.ppfLabels[i]}
                     </span>

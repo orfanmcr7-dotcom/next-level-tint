@@ -92,6 +92,7 @@ export const stage = {
     body: "Tell us the car and what you're after. We'll put the film, the shade and the finish together.",
   },
   ppfLabels: ["Hood", "Mirrors", "Fenders", "Bumper"],
+  carAlt: "A silver Dodge Challenger. As you scroll, the driver's door opens, the windows darken shade by shade, film goes on the front, and a blue wrap wipes over the paint.",
 };
 
 export const services = {

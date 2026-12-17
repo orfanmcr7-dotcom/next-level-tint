@@ -2,7 +2,7 @@
 
 Website for Next Level Tint & Vinyl Aesthetics, a window tint, paint protection film, vinyl wrap and ceramic coating shop in Chantilly, VA.
 
-The top of the page is a scroll-driven scene: a drawn car gets its windows tinted, clear film over its front end and a wrap across the paint. Below it are the services, real footage from the shop, the film wall, a client review, how a job goes, an FAQ and a quote form.
+The top of the page is a scroll-driven scene built from one photo of a silver Dodge Challenger: the driver's door swings open in true perspective while the windows darken shade by shade, then clear film goes over the front end and a satin blue wrap wipes across the paint. The photo is cut into layers in `public/car/` (base car, tinted glass, wrapped paint, the door on its own, the floor shadow, the PPF area); `src/lib/car-photo.ts` holds the outlines measured on that photo and `src/lib/door.ts` the camera and hinge used for the door swing. Swapping in another car means re-cutting those layers and re-measuring the outlines. Below it are the services, real footage from the shop, the film wall, a client review, how a job goes, an FAQ and a quote form.
 
 ## Change the words
 
