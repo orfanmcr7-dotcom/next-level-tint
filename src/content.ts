@@ -169,7 +169,7 @@ export const services = {
 };
 
 /**
- * Ceramic coating. The shop uses Ceramic Pro 9H (photo supplied by the shop).
+ * Ceramic coating. The shop uses the Ceramic Pro range (clip filmed by the shop: 9H, Top Coat, Glass, Wheel & Caliper).
  * Claims stay general: no certification, warranty term or price until the shop confirms them.
  */
 export const coating = {
@@ -178,9 +178,12 @@ export const coating = {
   intro:
     "A liquid nanoceramic layer that bonds to the clear coat and hardens. Paint gets deeper gloss, water beads and sheets off, and dirt has a harder time sticking, so every wash is quicker.",
   product: {
-    name: "Ceramic Pro 9H",
-    note: "The coating we use on paint.",
-    photoAlt: "A 50 ml bottle of Ceramic Pro 9H nanoceramic coating held in an open hand in the shop",
+    name: "Ceramic Pro",
+    note: "9H on the paint, with Top Coat, Glass and Wheel & Caliper from the same range.",
+    tag: "In the shop",
+    src: "media/ceramic-pro-kit.mp4",
+    poster: "media/ceramic-pro-kit.jpg",
+    label: "Ceramic Pro coatings boxed on a car's hood",
   },
   does: [
     { name: "Gloss", note: "A glassy, deeper shine that lasts far longer than wax or sealant." },

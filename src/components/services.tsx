@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 
+import { LoopVideo } from "@/components/loop-video";
 import { coating, services, shades } from "@/content";
 
 type Fact = { label: string; value: string };
@@ -133,11 +134,14 @@ function WrapFinishes() {
   );
 }
 
-function CoatingPhoto() {
+function CoatingClip() {
   const p = coating.product;
   return (
     <figure className="coat-photo">
-      <img src="media/ceramic-pro-9h.jpg" width={800} height={1000} alt={p.photoAlt} loading="lazy" decoding="async" />
+      <div className="clip">
+        <LoopVideo src={p.src} poster={p.poster} width={720} height={900} label={p.label} />
+        <span className="clip-tag">{p.tag}</span>
+      </div>
       <figcaption className="mt-4">
         <span className="font-semibold">{p.name}</span>
         <span className="text-muted"> · {p.note}</span>
@@ -173,7 +177,7 @@ export function Services() {
         <ItemList items={wraps.options} />
       </ServiceBand>
 
-      <ServiceBand id={coating.id} title={coating.title} intro={coating.intro} aside={<CoatingPhoto />} facts={coating.facts}>
+      <ServiceBand id={coating.id} title={coating.title} intro={coating.intro} aside={<CoatingClip />} facts={coating.facts}>
         <h3 className="mb-3 text-sm text-faint">What it does</h3>
         <ItemList items={coating.does} />
         <h3 className="mt-8 mb-3 text-sm text-faint">What it won't do</h3>
