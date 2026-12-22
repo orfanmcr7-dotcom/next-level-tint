@@ -40,10 +40,12 @@ export type Pose = {
   /** The shop-footage screens: which clip is in front, and how far they're shown. */
   reel: number;
   screens: number;
+  /** The camera is close on the side glass: shows the floating shade tag beside it. */
+  glass: number;
 };
 
 export const CAMERA_KEYS = ["az", "el", "w", "h", "tx", "ty", "tz", "sx", "sy"] as const;
-export const STATE_KEYS = ["door", "tint", "film", "ppf", "wrap", "gloss", "hue", "dim", "sparks", "flare", "reel", "screens"] as const;
+export const STATE_KEYS = ["door", "tint", "film", "ppf", "wrap", "gloss", "hue", "dim", "sparks", "flare", "reel", "screens", "glass"] as const;
 
 import { chapters, work } from "@/content";
 
@@ -84,24 +86,30 @@ export const START: Pose = {
   flare: 1,
   reel: 0,
   screens: 0,
+  glass: 0,
 };
 
 export const KEYS: Key[] = [
   { at: "hero", f: 0, pose: START, phone: { sx: 0, sy: 0.17, w: 2.35 } },
 
-  // Window tint: round to the driver's side, the door swings open, the film goes on shade by shade.
+  // Window tint: round to the driver's side and the door swings open. Then the door shuts and
+  // the camera moves in close on the side glass, drifting back along it as the film goes on
+  // shade by shade, and pulls out at limo to show the whole car blacked out.
   { at: "tint", f: 0, pose: { az: 76, el: 4, w: 2.6, h: 1.15, ty: 0.62, tz: -0.05, sx: 0.2, sy: 0, flare: 0.6 }, phone: { sx: 0, sy: 0.2, w: 2.2 } },
-  { at: "tint", f: 0.12, pose: { az: 84, w: 2.4, door: 1, tint: 0 }, phone: { w: 2.05 } },
-  { at: "tint", f: 0.2, pose: { tint: T(70) } },
-  { at: "tint", f: 0.28, pose: { tint: T(70) } },
-  { at: "tint", f: 0.36, pose: { tint: T(50) } },
-  { at: "tint", f: 0.44, pose: { tint: T(50), door: 1 } },
-  { at: "tint", f: 0.54, pose: { tint: T(35), az: 92, door: 0 } },
-  { at: "tint", f: 0.62, pose: { tint: T(35) } },
-  { at: "tint", f: 0.72, pose: { tint: T(20), az: 104, w: 2.7 }, phone: { w: 2.3 } },
-  { at: "tint", f: 0.8, pose: { tint: T(20) } },
-  { at: "tint", f: 0.9, pose: { tint: T(5) } },
-  { at: "tint", f: 1, pose: { tint: T(5), az: 116 } },
+  { at: "tint", f: 0.1, pose: { az: 84, w: 2.4, door: 1, tint: 0 }, phone: { w: 2.05 } },
+  { at: "tint", f: 0.2, pose: { az: 82, w: 1.55, h: 0.7, tx: 0.6, ty: 0.95, tz: -0.05, door: 0 }, phone: { w: 1.35 } },
+  { at: "tint", f: 0.27, pose: { az: 78, el: 5, w: 0.72, h: 0.3, tx: 0.92, ty: 1.16, tz: 0.02, sx: 0.24, glass: 1 }, phone: { w: 0.8, sx: 0 } },
+  { at: "tint", f: 0.33, pose: { tint: T(70), az: 80 } },
+  { at: "tint", f: 0.4, pose: { tint: T(70), tz: -0.1 } },
+  { at: "tint", f: 0.47, pose: { tint: T(50), az: 84 } },
+  { at: "tint", f: 0.53, pose: { tint: T(50), tz: -0.25 } },
+  { at: "tint", f: 0.6, pose: { tint: T(35), az: 88 } },
+  { at: "tint", f: 0.66, pose: { tint: T(35), tz: -0.4 } },
+  { at: "tint", f: 0.73, pose: { tint: T(20), az: 93 } },
+  { at: "tint", f: 0.79, pose: { tint: T(20), tz: -0.55 } },
+  { at: "tint", f: 0.87, pose: { tint: T(5), az: 98 } },
+  { at: "tint", f: 0.92, pose: { tint: T(5), tz: -0.62, w: 0.85, glass: 1 }, phone: { w: 0.95 } },
+  { at: "tint", f: 1, pose: { tint: T(5), az: 116, el: 4, w: 2.4, h: 1.15, tx: 0, ty: 0.62, tz: -0.05, sx: 0.2, glass: 0 }, phone: { w: 2.05, sx: 0 } },
   { at: "tint-more", dy: -1, pose: { dim: 0 } },
   { at: "tint-more", dy: -0.45, pose: { dim: READ, az: 132, tint: T(20) } },
 

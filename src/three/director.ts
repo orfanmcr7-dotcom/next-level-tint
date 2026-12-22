@@ -28,7 +28,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const ALL_KEYS = [...CAMERA_KEYS, ...STATE_KEYS];
 const unwrapNear = (a: number, ref: number) => a + 360 * Math.round((ref - a) / 360);
 /** What a studio clears away so the car can be inspected: no reading scrim, no film overlay, door shut, screens down. */
-const STUDIO_STATE = { dim: 0, film: 0, ppf: 0, door: 0, screens: 0 } as const;
+const STUDIO_STATE = { dim: 0, film: 0, ppf: 0, door: 0, screens: 0, glass: 0 } as const;
 
 /** One fixed three-quarter view for visitors who ask for less motion. */
 const STILL = { az: 32, el: 7, w: 2.8, h: 1.2, tx: 0, ty: 0.55, tz: 0, sx: 0, sy: 0.08 } as const;

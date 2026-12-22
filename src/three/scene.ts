@@ -45,10 +45,10 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { HorizontalBlurShader } from "three/addons/shaders/HorizontalBlurShader.js";
 import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
 
-import { chapters, work } from "@/content";
+import { chapters, shades, work } from "@/content";
 import type { SceneState } from "@/three/director";
-import { REEL } from "@/three/poses";
-import { PARTS, REGIONS, studio, type PartId, type WrapLook } from "@/three/studio";
+import { REEL, tintFor, vltFor } from "@/three/poses";
+import { GLASS, NO_FILM, PARTS, REGIONS, studio, type GlassId, type PartId, type TintWindow, type WrapLook } from "@/three/studio";
 import { reelControl } from "@/three/support";
 import * as G from "@/three/shaders";
 
@@ -134,7 +134,16 @@ const PART_PINS: Record<PartId, [number, number, number, number, number, number]
 
 const FOV = { wide: 30, tall: 40 };
 
-export type LabelPoint = { x: number; y: number; front: boolean };
+export type LabelPoint = {
+  x: number;
+  y: number;
+  front: boolean;
+  /** The window film tag: shade shown (VLT %, 0 for no film), which window, a turn to sit along the glass, and a size by distance. */
+  vlt?: number;
+  win?: TintWindow | "chapter";
+  tilt?: number;
+  scale?: number;
+};
 export type SceneOptions = {
   canvas: HTMLCanvasElement;
   modelUrl: string;
@@ -428,6 +437,7 @@ export async function createScene(opts: SceneOptions) {
     uY: { value: new Vector2(0, 1.3) },
     uHot: { value: PALETTE.hot },
     uTeal: { value: PALETTE.teal },
+    uCabin: { value: 0 },
     uPartA: { value: new Vector4() },
     uPartB: { value: new Vector4() },
     uPartC: { value: new Vector3(0, 0, 9) },
@@ -452,9 +462,9 @@ export async function createScene(opts: SceneOptions) {
 
   // kind (for the PPF studio): 0 not bodywork, 1 paint, 2 dark trim panels, 3 headlight lenses,
   // 4 and 5 the paint and trim on the mirror caps.
-  const patch = (m: Material, paint: boolean, kind = 0) => {
+  const patch = (m: Material, paint: boolean, kind = 0, glass?: Record<string, { value: unknown }>) => {
     m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, shared, paint ? paintU : {}, { uKind: { value: kind } });
+      Object.assign(shader.uniforms, shared, paint ? paintU : {}, glass ?? {}, { uKind: { value: kind } });
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", G.carVertexHead)
         .replace("#include <worldpos_vertex>", G.carVertexWorld);
@@ -471,9 +481,17 @@ export async function createScene(opts: SceneOptions) {
           .replace("#include <lights_physical_fragment>", G.paintCoat)
           .replace("totalEmissiveRadiance += uHot * nlRim * 7.0;", "totalEmissiveRadiance += uHot * nlRim * 7.0;\n" + G.paintGlow);
       }
+      if (glass) {
+        f = "#define NL_GLASS\n" + f;
+        f = f
+          .replace("#include <clipping_planes_pars_fragment>", "#include <clipping_planes_pars_fragment>\n" + G.glassHead)
+          .replace("#include <color_fragment>", G.glassColor)
+          .replace("#include <lights_fragment_end>", G.glassLight)
+          .replace("#include <opaque_fragment>", G.glassOut);
+      }
       shader.fragmentShader = f;
     };
-    m.customProgramCacheKey = () => (paint ? "nl-paint" : "nl-car");
+    m.customProgramCacheKey = () => (paint ? "nl-paint" : glass ? "nl-glass" : "nl-car");
   };
 
   const loader = new GLTFLoader();
@@ -481,21 +499,37 @@ export async function createScene(opts: SceneOptions) {
   const gltf = await loader.loadAsync(opts.modelUrl);
   const car = gltf.scene;
 
-  const glassTinted = new MeshPhysicalMaterial({
-    color: new Color("#0b0e12"),
-    metalness: 0,
-    roughness: 0.04,
-    transparent: true,
-    opacity: 0.3,
-    envMapIntensity: 1.6,
-    depthWrite: false,
-  });
-  const glassClear = glassTinted.clone();
-  glassClear.opacity = 0.22;
-  patch(glassTinted, false);
-  patch(glassClear, false);
-
-  const TINTED = new Set(["BodyDoorLWindow", "BodyDoorRWindow", "BodyWindowsRearSides", "BodyRearwindow"]);
+  // Window glass, one material per group so each can take its own film. The windshield is a
+  // touch clearer and brighter, as it always was.
+  const glassMat = (base: number, env: number) => {
+    const m = new MeshPhysicalMaterial({ color: new Color("#0b0e12"), metalness: 0, roughness: 0.04, transparent: true, envMapIntensity: env, depthWrite: false });
+    const u = {
+      uTintA: { value: 0 },
+      uTintB: { value: 0 },
+      uWipe: { value: 1 },
+      uSweepO: { value: new Vector3() },
+      uSweepD: { value: new Vector3(0, 0, 1) },
+      uBase: { value: base },
+    };
+    patch(m, false, 0, u);
+    // How the film on this window is moving: following the scroll, or a timed sweep to a pick.
+    return { m, u, meshes: [] as Mesh[], timed: false, goal: -1, start: 0, a: 0, b: 0, w: 1 };
+  };
+  const glass: Record<GlassId, ReturnType<typeof glassMat>> = {
+    windshield: glassMat(0.22, 1.6),
+    front: glassMat(0.16, 1.42),
+    rear: glassMat(0.16, 1.42),
+    back: glassMat(0.16, 1.42),
+  };
+  glass.windshield.timed = true;
+  glass.windshield.goal = 0;
+  const GLASS_OF: Record<string, GlassId> = {
+    BodyWindshield: "windshield",
+    BodyDoorLWindow: "front",
+    BodyDoorRWindow: "front",
+    BodyWindowsRearSides: "rear",
+    BodyRearwindow: "back",
+  };
   const patched = new Set<Material>();
   const mirrorCaps: Mesh[] = [];
   car.traverse((o) => {
@@ -504,7 +538,9 @@ export async function createScene(opts: SceneOptions) {
     o.layers.enable(1);
     const mat = o.material as MeshStandardMaterial;
     if (mat.name === "Glass") {
-      o.material = TINTED.has(o.name) ? glassTinted : glassClear;
+      const g = glass[GLASS_OF[o.name] ?? "windshield"];
+      g.meshes.push(o);
+      o.material = g.m;
       o.renderOrder = 2;
       o.layers.disable(1);
       return;
@@ -581,6 +617,38 @@ export async function createScene(opts: SceneOptions) {
     bumper: new Vector3(0, 0.1, 1).normalize(),
   };
 
+  // Film sweeps: the windshield and back glass from the roof down, the side windows front to
+  // back. Each tag sits on the top edge of its glass, on the driver's side.
+  const glassBox: Record<GlassId, Box3> = {} as Record<GlassId, Box3>;
+  for (const g of GLASS) {
+    const b = new Box3();
+    for (const m of glass[g].meshes) b.expandByObject(m);
+    glassBox[g] = b;
+    const u = glass[g].u;
+    const len = Math.max(0.05, b.max.z - b.min.z);
+    if (g === "windshield") {
+      u.uSweepO.value.set(0, 0, b.min.z);
+      u.uSweepD.value.set(0, 0, 1 / len);
+    } else {
+      u.uSweepO.value.set(0, 0, b.max.z);
+      u.uSweepD.value.set(0, 0, -1 / len);
+    }
+  }
+  // Along the side of the car the scroll film lays the front and rear side windows as one run.
+  const sideSplit = (glassBox.front.max.z - glassBox.front.min.z) / Math.max(0.1, glassBox.front.max.z - glassBox.rear.min.z);
+  const tagAt: Record<GlassId, [Vector3, Vector3]> = {
+    windshield: [glassBox.windshield.getCenter(new Vector3()), new Vector3(0, 0.62, 0.78).normalize()],
+    front: [new Vector3(glassBox.front.max.x, glassBox.front.max.y - 0.02, glassBox.front.getCenter(new Vector3()).z), new Vector3(1, 0.12, 0).normalize()],
+    rear: [new Vector3(glassBox.rear.max.x, glassBox.rear.max.y - 0.02, glassBox.rear.getCenter(new Vector3()).z), new Vector3(1, 0.12, 0).normalize()],
+    back: [new Vector3(0, glassBox.back.max.y - 0.03, glassBox.back.getCenter(new Vector3()).z + 0.15), new Vector3(0, 0.62, -0.78).normalize()],
+  };
+  // The scroll film's shades, factory glass first.
+  const CHAPTER_LEVELS = [0, ...shades.map((x) => tintFor(x.vlt))].sort((a, b) => a - b);
+  const levelOf = (vlt: number) => (vlt === NO_FILM ? 0 : tintFor(vlt));
+  const vltOf = (level: number) => (level < 0.01 ? NO_FILM : Math.round(vltFor(level)));
+  const tagPos = new Vector3();
+  const tagNormal = new Vector3();
+
   shadow.bake(scene);
   let bakedDoor = 0;
 
@@ -650,7 +718,7 @@ export async function createScene(opts: SceneOptions) {
     // Under reduced motion only redraw when something actually changed.
     const key = reduced
       ? `${s.dim.toFixed(3)}|${s.tint.toFixed(3)}|${s.wrap.toFixed(3)}|${s.gloss.toFixed(3)}|${s.reel.toFixed(3)}|${s.screens.toFixed(3)}|${s.ppf.toFixed(3)}|${s.film.toFixed(3)}|${width}x${height}` +
-        `|${s.az.toFixed(2)}|${s.el.toFixed(2)}|${s.w.toFixed(3)}|${s.tx.toFixed(3)}|${s.tz.toFixed(3)}|${s.sx.toFixed(3)}|${s.sy.toFixed(3)}|${s.studioW.toFixed(2)}|${studio.version}|${studio.wrap.keep}`
+        `|${s.az.toFixed(2)}|${s.el.toFixed(2)}|${s.w.toFixed(3)}|${s.tx.toFixed(3)}|${s.tz.toFixed(3)}|${s.sx.toFixed(3)}|${s.sy.toFixed(3)}|${s.studioW.toFixed(2)}|${studio.version}|${studio.wrap.keep}|${s.glass.toFixed(2)}|${s.studioMode}`
       : "";
     if (reduced && key === lastKey && ready) return;
     lastKey = key;
@@ -718,12 +786,50 @@ export async function createScene(opts: SceneOptions) {
     paintU.uGloss.value = s.gloss;
     paintU.uLiquid.value = 1 - 0.6 * s.gloss;
 
+    // Window film. In the tint studio each window sweeps to the visitor's shade; elsewhere the
+    // side and back glass follow the scroll, each step laid on as a sweep rather than a fade.
     const tint = Math.min(1, Math.max(0, s.tint));
-    // Film darkens the glass and also takes the edge off its reflections, so limo reads near-black.
-    glassTinted.opacity = 0.16 + 0.82 * Math.pow(tint, 0.8);
-    glassTinted.envMapIntensity = 0.12 + 1.3 * (1 - tint) * (1 - tint);
-    glassTinted.specularIntensity = 1 - 0.8 * tint;
-    glassTinted.color.setRGB(0.012 * (1 - tint) + 0.002, 0.014 * (1 - tint) + 0.002, 0.018 * (1 - tint) + 0.003);
+    let lo = CHAPTER_LEVELS[0];
+    for (const l of CHAPTER_LEVELS) if (l <= tint + 1e-4) lo = l;
+    const hi = CHAPTER_LEVELS.find((l) => l > lo + 1e-4) ?? lo;
+    const cw = hi > lo ? Math.min(1, Math.max(0, (tint - lo) / (hi - lo))) : 0;
+    const tintOn = s.studioMode === "tint" && s.studioW > 0.5;
+    shared.uCabin.value = Math.max(s.glass, s.studioMode === "tint" ? s.studioW : 0);
+    let batch = 0;
+    for (const g of GLASS) {
+      const G = glass[g];
+      const want = tintOn ? levelOf(studio.tint.vlt[g]) : g === "windshield" ? 0 : -1;
+      const shown = G.w >= 0.5 ? G.b : G.a;
+      if (want >= 0) {
+        if (!G.timed || Math.abs(want - G.goal) > 1e-4) {
+          // Several windows changing at once go on one after another.
+          G.a = shown;
+          G.b = want;
+          G.goal = want;
+          G.timed = true;
+          G.start = now + batch++ * 200;
+        }
+        G.w = reduced ? 1 : Math.min(1, Math.max(0, (now - G.start) / (g === "windshield" ? 1100 : 950)));
+      } else if (G.timed) {
+        // Back out of the studio: sweep to the scroll's shade, then follow the scroll again.
+        if (G.goal !== -1) {
+          G.a = shown;
+          G.goal = -1;
+          G.start = now;
+        }
+        G.b = tint;
+        G.w = reduced ? 1 : Math.min(1, Math.max(0, (now - G.start) / 700));
+        if (G.w >= 1) G.timed = false;
+      }
+      if (!G.timed) {
+        G.a = lo;
+        G.b = hi;
+        G.w = g === "front" ? Math.min(1, cw / sideSplit) : g === "rear" ? Math.min(1, Math.max(0, (cw - sideSplit) / (1 - sideSplit))) : cw;
+      }
+      G.u.uTintA.value = G.a;
+      G.u.uTintB.value = G.b;
+      G.u.uWipe.value = G.w;
+    }
 
     if (door) {
       const a = (-DOOR_OPEN_DEG * Math.PI * Math.min(1, Math.max(0, s.door))) / 180;
@@ -754,6 +860,30 @@ export async function createScene(opts: SceneOptions) {
       tmp.copy(partPin).project(camera);
       toCam.copy(camera.position).sub(partPin).normalize();
       out.part = { x: ((tmp.x + 1) / 2) * width, y: ((1 - tmp.y) / 2) * height, front: toCam.dot(partNormal) > 0.02 };
+
+      // The window film tag: on the studio's window, or on the front side glass in the chapter,
+      // showing the shade going on.
+      const win: TintWindow = s.studioMode === "tint" ? studio.tint.win : "front";
+      const gid: GlassId = win === "full" ? "front" : win;
+      const [ap, an] = tagAt[gid];
+      tagPos.set(ap.x * side, ap.y, ap.z);
+      tagNormal.set(an.x * side, an.y, an.z);
+      tmp.copy(tagPos).project(camera);
+      toCam.copy(camera.position).sub(tagPos);
+      const dist = toCam.length();
+      toCam.divideScalar(dist);
+      // Turn the tag a little to lie along the glass, as the glass turns away from the camera.
+      const across = Math.atan2(toCam.x * tagNormal.z - toCam.z * tagNormal.x, toCam.x * tagNormal.x + toCam.z * tagNormal.z);
+      const vlt = s.studioMode === "tint" ? studio.tint.vlt[gid] : vltOf(cw > 0.04 ? hi : lo);
+      out.tint = {
+        x: ((tmp.x + 1) / 2) * width,
+        y: ((1 - tmp.y) / 2) * height,
+        front: toCam.dot(tagNormal) > 0.05,
+        vlt,
+        win: s.studioMode === "tint" ? win : "chapter",
+        tilt: Math.max(-26, Math.min(26, (across * 180) / Math.PI * 0.45)),
+        scale: Math.max(0.86, Math.min(1.1, 4.4 / dist)),
+      };
       opts.onLabels(out);
     }
 

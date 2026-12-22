@@ -90,7 +90,7 @@ export function TintChapter() {
       kicker={c.kicker}
       title={c.title}
       body={c.body}
-      screens={4.2}
+      screens={5}
       onProgress={(_, s) => {
         const sh = shadeFor(vltFor(s.tint));
         if (sh.label === shown.current) return;

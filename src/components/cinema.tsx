@@ -1,12 +1,14 @@
 import { useEffect, useRef } from "react";
 
-import { chapters } from "@/content";
+import { chapters, studios, tintShades } from "@/content";
 import { getDirector } from "@/three/director";
 import type { LabelPoint } from "@/three/scene";
 import { studio } from "@/three/studio";
 import { supportsWebGL2 } from "@/three/support";
 
 const LABELS = Object.entries(chapters.ppf.labels);
+const TINT = studios.tint;
+const shadeName = (vlt: number) => tintShades.find((x) => x.vlt === vlt)?.name ?? "";
 const MODEL = "car3d/car.glb";
 const POSTER = "car3d/poster.webp";
 
@@ -21,6 +23,7 @@ export function Cinema() {
   const scrim = useRef<HTMLDivElement>(null);
   const pins = useRef<(HTMLDivElement | null)[]>([]);
   const partPin = useRef<HTMLDivElement>(null);
+  const tintTag = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = root.current!;
@@ -63,6 +66,45 @@ export function Cinema() {
         pin.style.transform = `translate3d(${(p.x - 4.5).toFixed(1)}px, ${(p.y - 14).toFixed(1)}px, 0)`;
         const span = pin.firstElementChild!;
         if (span.textContent !== studio.ppf.label) span.textContent = studio.ppf.label;
+      }
+
+      // The window film tag: beside the glass in the tint chapter's close-ups and in the tint studio.
+      const tag = tintTag.current!;
+      const t = points.tint;
+      const inStudio = s.studioMode === "tint";
+      const show3 = inStudio ? Math.min(1, Math.max(0, (s.studioW - 0.7) / 0.3)) : Math.min(1, Math.max(0, s.glass * 1.4 - 0.4)) * (1 - s.dim);
+      let ok3 = false;
+      if (t && show3 > 0) {
+        const panel = document.querySelector<HTMLElement>(inStudio ? '[data-studio="tint"] .studio-panel' : "#tint .chapter-copy")?.getBoundingClientRect();
+        const side = panel && panel.top <= window.innerHeight * 0.3 && panel.right < window.innerWidth * 0.6;
+        const left = side ? panel.right : 0;
+        const below = panel && !side && panel.top > window.innerHeight * 0.25 ? panel.top : window.innerHeight;
+        ok3 = t.front && t.x > left + 70 && t.x < window.innerWidth - 70 && t.y > 90 && t.y < below - 10;
+        // Not enough room above the glass (under the nav or the turn buttons): hang the card below it.
+        const hud = inStudio ? document.querySelector<HTMLElement>('[data-studio="tint"] .studio-hud')?.getBoundingClientRect() : null;
+        const roof = Math.max(68, hud && hud.top < window.innerHeight * 0.3 ? hud.bottom : 0);
+        tag.classList.toggle("is-below", t.y - 112 * (t.scale ?? 1) < roof + 6);
+      }
+      const o3 = ok3 ? show3 : 0;
+      tag.style.opacity = o3.toFixed(3);
+      if (t && o3 > 0) {
+        tag.style.transform = `translate3d(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px, 0)`;
+        tag.style.setProperty("--tilt", `${(t.tilt ?? 0).toFixed(1)}deg`);
+        tag.style.setProperty("--k", (t.scale ?? 1).toFixed(3));
+        const vlt = t.vlt ?? 0;
+        const big = vlt ? `${vlt}%` : TINT.noFilm;
+        const sub = t.win && t.win !== "chapter" ? (TINT.windows.find((w) => w.id === t.win)?.short ?? "") : vlt ? shadeName(vlt) : TINT.factory;
+        const text = `${big}|${sub}`;
+        if (tag.dataset.text !== text) {
+          tag.dataset.text = text;
+          tag.querySelector(".tint-tag-vlt")!.textContent = big;
+          tag.querySelector(".tint-tag-unit")!.textContent = vlt ? TINT.vlt : "";
+          tag.querySelector(".tint-tag-sub")!.textContent = sub;
+          // A small pop when the shade changes.
+          tag.classList.remove("is-new");
+          void tag.offsetWidth;
+          tag.classList.add("is-new");
+        }
       }
     };
 
@@ -116,6 +158,17 @@ export function Cinema() {
         ))}
         <div ref={partPin} className="scene-pin is-part">
           <span />
+        </div>
+        <div ref={tintTag} className="tint-tag">
+          <span className="tint-tag-dot" />
+          <span className="tint-tag-line" />
+          <span className="tint-tag-card">
+            <span className="tint-tag-top">
+              <span className="tint-tag-vlt" />
+              <span className="tint-tag-unit" />
+            </span>
+            <span className="tint-tag-sub" />
+          </span>
         </div>
       </div>
     </div>

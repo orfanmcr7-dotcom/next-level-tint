@@ -179,6 +179,7 @@ uniform vec4 uPartB;
 uniform vec3 uPartC;
 // What this material is: 0 not bodywork, 1 paint, 2 dark trim panels, 3 headlight lenses,
 // 4 and 5 the paint and trim on the mirror caps.
+uniform float uCabin;
 uniform float uKind;
 ${NOISE}
 float nlBand(float v, float a, float b, float s) {
@@ -237,6 +238,17 @@ if (uPartC.y > 0.001 && uKind > 0.5) {
   float nlPulse = 0.85 + 0.15 * sin(uTime * 2.2);
   totalEmissiveRadiance += uTeal * uPartC.y * (nlM * (0.015 + 0.2 * nlF + 0.14 * nlScan + 0.4 * nlFlash) * nlPulse + nlEdgeLine * 1.5 + nlMM.y * (0.05 + 1.1 * nlF) * nlPulse);
 }
+#ifndef NL_GLASS
+// Tint close-ups: a soft showroom light inside the cabin, so the seats show through clear
+// glass and each darker film hides more of them.
+if (uCabin > 0.001 && uKind < 0.5) {
+  vec3 nlCW = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);
+  float nlIn = (1.0 - smoothstep(0.78, 0.88, abs(vNlPos.x))) * nlBand(vNlPos.y, 0.45, 1.3, 0.06) * nlBand(vNlPos.z, -1.35, 0.95, 0.08);
+  vec3 nlL = normalize(vec3(0.0, 1.32, -0.25) - vNlPos);
+  float nlLit = 0.25 + 0.75 * max(dot(nlCW, nlL), 0.0);
+  totalEmissiveRadiance += uCabin * nlIn * nlLit * (diffuseColor.rgb * 2.6 + vec3(0.05, 0.042, 0.034));
+}
+#endif
 `;
 
 /** Paint only: wrap colors and finishes, PPF, coating and the slow liquid ripple. */
@@ -421,4 +433,54 @@ void main() {
   if (a < 0.003) discard;
   gl_FragColor = vec4(col, a);
 }
+`;
+
+/* ------------------------------------------------------------------ Window film */
+
+/**
+ * Window glass with film on it. Each window carries two shades (0 factory glass to 1 limo)
+ * and how far the newer one has been laid across it (0–1). The film goes on as a sweep with
+ * a bright edge, like the squeegee line, and a faint haze just behind it that clears, as
+ * fresh film does. Light through the glass, its colour and its reflections all follow the
+ * shade at each point.
+ */
+export const glassHead = /* glsl */ `
+uniform float uTintA;
+uniform float uTintB;
+uniform float uWipe;
+uniform vec3 uSweepO;
+uniform vec3 uSweepD;
+uniform float uBase;
+float nlT;
+float nlLine;
+float nlHaze;
+`;
+
+export const glassColor = /* glsl */ `
+#include <color_fragment>
+{
+  float u = clamp(dot(vNlPos - uSweepO, uSweepD), 0.0, 1.0);
+  float front = uWipe * 1.12 - 0.06;
+  float laid = 1.0 - smoothstep(front - 0.012, front + 0.012, u);
+  nlT = clamp(mix(uTintA, uTintB, laid), 0.0, 1.0);
+  float live = step(0.001, uWipe) * step(uWipe, 0.999) * min(1.0, abs(uTintB - uTintA) * 4.0);
+  nlLine = exp(-pow((u - front) / 0.011, 2.0)) * live;
+  float behind = front - u;
+  nlHaze = smoothstep(0.0, 0.04, behind) * (1.0 - smoothstep(0.04, 0.24, behind)) * live;
+  diffuseColor.rgb = vec3(0.012, 0.014, 0.018) * (1.0 - nlT) + vec3(0.002, 0.002, 0.003);
+  diffuseColor.a = uBase + (0.98 - uBase) * pow(nlT, 0.8);
+}
+`;
+
+/** Film takes the edge off the glass's reflections, so limo reads near-black. */
+export const glassLight = /* glsl */ `
+#include <lights_fragment_end>
+reflectedLight.indirectSpecular *= (0.12 + 1.3 * (1.0 - nlT) * (1.0 - nlT)) / 1.42;
+reflectedLight.directSpecular *= 1.0 - 0.8 * nlT;
+`;
+
+export const glassOut = /* glsl */ `
+outgoingLight += vec3(0.78, 0.96, 1.0) * nlLine * 1.4 + vec3(0.55, 0.6, 0.64) * nlHaze * 0.05;
+diffuseColor.a = clamp(max(diffuseColor.a, nlLine * 0.8) + nlHaze * 0.07, 0.0, 1.0);
+#include <opaque_fragment>
 `;

@@ -1,8 +1,23 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
-import { studios } from "@/content";
+import { studios, tintShades } from "@/content";
 import { getDirector } from "@/three/director";
-import { bindDrag, nudge, pickPart, pickWrap, studio, viewWhole, type PartId, type StudioMode } from "@/three/studio";
+import {
+  bindDrag,
+  GLASS,
+  NO_FILM,
+  nudge,
+  pickPart,
+  pickWindow,
+  pickWrap,
+  setShade,
+  studio,
+  viewWhole,
+  type GlassId,
+  type PartId,
+  type StudioMode,
+  type TintWindow,
+} from "@/three/studio";
 import { prefersReducedMotion, supportsWebGL2 } from "@/three/support";
 import { BY_CODE, FAMILIES, FINISH_FILTERS, filmName, finishMatches, LIBRARY, searchFilms, type Family, type FinishFilter, type WrapFilm } from "@/wrap-library";
 
@@ -107,6 +122,100 @@ function requestQuote(service: string, note: string) {
   window.setTimeout(() => (document.querySelector<HTMLInputElement>("#q-name") ?? quote).focus({ preventScroll: true }), prefersReducedMotion() ? 0 : 900);
 }
 
+/** Bring a chosen chip to the middle of a sideways-scrolling row on phones, without moving the page. */
+function centerChip(row: HTMLElement | null, chip: HTMLElement | null | undefined) {
+  if (!row || !chip || row.scrollWidth <= row.clientWidth) return;
+  row.scrollTo({ left: chip.offsetLeft - row.clientWidth / 2 + chip.offsetWidth / 2, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+}
+
+/* ------------------------------------------------------------------ Tint */
+
+/** The film's look on a swatch: how much a bright scene behind the glass is darkened. */
+const swatchShade = (vlt: number) => (1 - (vlt === NO_FILM ? 85 : vlt * 0.85) / 100).toFixed(3);
+
+export function TintStudio() {
+  const c = studios.tint;
+  const [win, setWin] = useState<TintWindow>(studio.tint.win);
+  const [vlts, setVlts] = useState<Record<GlassId, number>>(() => ({ ...studio.tint.vlt }));
+  const [said, setSaid] = useState("");
+  const [three] = useState(supportsWebGL2);
+  const winRow = useRef<HTMLDivElement>(null);
+  const shadeRow = useRef<HTMLDivElement>(null);
+  const current = c.windows.find((w) => w.id === win)!;
+  const short = (g: GlassId | TintWindow) => c.windows.find((w) => w.id === g)!.short;
+  const sideAndBack = [vlts.front, vlts.rear, vlts.back];
+  // "Full vehicle" shows one shade only when every window it covers has the same one.
+  const shown: number | null = win === "full" ? (sideAndBack.every((v) => v === vlts.front) ? vlts.front : null) : vlts[win];
+  const shade = shown === null || shown === NO_FILM ? null : tintShades.find((x) => x.vlt === shown)!;
+  const label = (v: number) => (v === NO_FILM ? c.noFilm : `${v}%`);
+
+  const chooseWindow = (id: TintWindow) => {
+    setWin(id);
+    pickWindow(id);
+    setSaid(`${c.windows.find((w) => w.id === id)!.name}: ${label(id === "full" ? vlts.front : vlts[id])}.`);
+    centerChip(winRow.current, winRow.current?.querySelector<HTMLElement>(`[data-win="${id}"]`));
+  };
+  const chooseShade = (v: number) => {
+    setShade(v);
+    setVlts({ ...studio.tint.vlt });
+    setSaid(`${label(v)} on the ${current.short.toLowerCase()}.`);
+    centerChip(shadeRow.current, shadeRow.current?.querySelector<HTMLElement>(`[data-vlt="${v}"]`));
+  };
+  const summary = GLASS.map((g) => `${short(g)} ${label(vlts[g])}`).join(", ");
+
+  return (
+    <Studio id={c.id} mode="tint" index={1} kicker={c.kicker} title={c.title} body={c.body} className="studio-tint">
+      <fieldset className="mt-5 min-w-0">
+        <legend className="studio-legend">{c.windowsLabel}</legend>
+        <div ref={winRow} className="part-list window-list">
+          {c.windows.map((w) => (
+            <label key={w.id} className="part-opt" data-win={w.id}>
+              <input type="radio" name="tint-window" value={w.id} checked={win === w.id} onChange={() => chooseWindow(w.id as TintWindow)} />
+              <span>{w.name}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="mt-4 min-w-0">
+        <legend className="studio-legend">{c.shadesLabel}</legend>
+        <p className="shade-help">{c.vltHelp}</p>
+        <div ref={shadeRow} className="shade-row">
+          {[...tintShades.map((x) => x.vlt as number), NO_FILM].map((v) => (
+            <label key={v} className="shade-opt" data-vlt={v}>
+              <input type="radio" name="tint-shade" value={v} checked={shown === v} onChange={() => chooseShade(v)} />
+              <span className="shade-glass" style={{ "--a": swatchShade(v) } as CSSProperties} aria-hidden="true" />
+              <span>{label(v)}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="tint-now">
+        <span className="readout tint-now-vlt">{shown === null ? c.mixed : label(shown)}</span>
+        <span className="min-w-0">
+          <span className="block font-semibold">
+            {shown === null ? current.name : shade ? `${shade.name} · ${current.short}` : `${c.factory} · ${current.short}`}
+          </span>
+          <span className="block text-sm leading-snug text-muted">{shown === null ? c.mixedNote : shade ? shade.note : c.factoryNote}</span>
+        </span>
+      </div>
+      <p className="tint-note">{win === "windshield" || win === "front" ? current.note : c.law}</p>
+      <p className="tint-yours">
+        <span className="text-faint">{c.yours}: </span>
+        {summary}
+      </p>
+      {!three && <p className="mt-2 text-sm text-faint">{c.noWebgl}</p>}
+      <div className="studio-actions">
+        <button type="button" className="btn btn-accent" onClick={() => requestQuote("Window tint", `Window tint: ${summary}`)}>
+          {c.quote}
+        </button>
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {said}
+      </p>
+    </Studio>
+  );
+}
+
 /* ------------------------------------------------------------------ PPF */
 
 export function PpfStudio() {
@@ -125,12 +234,7 @@ export function PpfStudio() {
     setPart(id);
     pickPart(id);
     setSaid(`${c.parts.find((p) => p.id === id)!.name} selected.`);
-    // Keep the chosen chip in view in the sideways list on phones, without moving the page.
-    const row = list.current;
-    const chip = row?.querySelector<HTMLElement>(`[data-part="${id}"]`);
-    if (row && chip && row.scrollWidth > row.clientWidth) {
-      row.scrollTo({ left: chip.offsetLeft - row.clientWidth / 2 + chip.offsetWidth / 2, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-    }
+    centerChip(list.current, list.current?.querySelector<HTMLElement>(`[data-part="${id}"]`));
   };
 
   return (

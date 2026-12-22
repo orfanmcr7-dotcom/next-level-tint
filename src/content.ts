@@ -66,6 +66,17 @@ export const shades = [
   { vlt: 5, name: "Limo", note: "Maximum privacy. In Virginia, only behind the driver on SUVs and pickups." },
 ] as const;
 
+/** Every shade in the tint studio, darkest first. */
+export const tintShades = [
+  { vlt: 5, name: "Limo", note: "Maximum privacy. In Virginia, only behind the driver on SUVs and pickups." },
+  { vlt: 15, name: "Very dark", note: "Hard to see in, even up close. Darker to see out of at night." },
+  { vlt: 20, name: "Dark", note: "Real privacy from outside the car." },
+  { vlt: 30, name: "Medium dark", note: "A step darker than 35%, with more privacy in daylight." },
+  { vlt: 35, name: "Medium", note: "Noticeably darker, still easy to see out at night." },
+  { vlt: 50, name: "Light", note: "A subtle smoke that cuts glare." },
+  { vlt: 70, name: "Nearly clear", note: "Heat and UV rejection without a tinted look." },
+] as const;
+
 /** The four 3D chapters, in scroll order. Each is followed by its full details section. */
 export const chapters = {
   tint: {
@@ -121,6 +132,32 @@ export const chapters = {
  * camera goes to it. Wraps: the full 3M 2080 lineup (in src/wrap-library.ts) on the car.
  */
 export const studios = {
+  tint: {
+    id: "tint-studio",
+    kicker: "Tint studio",
+    title: "Compare every shade",
+    body: "Pick a window and a shade. The camera moves in to the glass and the film goes on. Turn the car to see it from any side.",
+    windowsLabel: "Select a window",
+    windows: [
+      { id: "windshield", name: "Front windshield", short: "Windshield", note: "In Virginia the windshield only takes a tinted strip at the top. Clear ceramic film can cover the whole windshield." },
+      { id: "front", name: "Front driver and passenger windows", short: "Front sides", note: "The two front door windows, where Virginia's limit is strictest." },
+      { id: "rear", name: "Rear passenger windows", short: "Rear sides", note: "The side windows behind the doors." },
+      { id: "back", name: "Rear windshield", short: "Rear glass", note: "The back glass, all the way across." },
+      { id: "full", name: "Full vehicle tint", short: "Full vehicle", note: "Every side window and the rear glass in one shade. The windshield is its own choice." },
+    ],
+    shadesLabel: "Select a shade",
+    noFilm: "No film",
+    factory: "Factory glass",
+    factoryNote: "The glass as it left the factory, with no film on it.",
+    mixed: "Mixed",
+    mixedNote: "These windows have different shades. Pick one to put it on them all.",
+    vlt: "VLT",
+    vltHelp: "VLT is the share of light that gets through. The lower the number, the darker the film.",
+    yours: "Your tint",
+    law: "Virginia sets separate limits for each window, and SUVs and pickups can go darker behind the driver than cars. We'll tell you what's legal on yours before we cut.",
+    quote: "Get a quote for this",
+    noWebgl: "Your browser isn't showing the 3D car, so shades won't show on it. You can still build your tint and ask for a quote.",
+  },
   ppf: {
     id: "ppf-studio",
     kicker: "Build your coverage",

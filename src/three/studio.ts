@@ -1,12 +1,12 @@
 /**
- * The two interactive studios (PPF coverage and wrap colors) share the scroll film's
+ * The interactive studios (window tint, PPF coverage and wrap colors) share the scroll film's
  * camera. While a studio section fills the screen, the director takes the camera from
  * here instead of from the scroll keyframes. The page writes picks and drags in; the
  * director and the scene read them every frame. No three.js here, so the page can use
  * it before the 3D code has loaded.
  */
 
-export type StudioMode = "ppf" | "wrap";
+export type StudioMode = "tint" | "ppf" | "wrap";
 
 /** Where the camera looks for a view: angle round the car, height angle, half-size to fit, point looked at. */
 export type Framing = { az: number; el: number; w: number; h: number; tx: number; ty: number; tz: number };
@@ -32,6 +32,23 @@ export const PARTS = {
 } satisfies Record<string, { regions: number[]; view: Framing }>;
 export type PartId = keyof typeof PARTS;
 
+/**
+ * Window tint. Each glass group takes its own shade; "full" sets every window but the
+ * windshield at once. Views look at the driver's side; the visitor can turn the car.
+ */
+export const GLASS = ["windshield", "front", "rear", "back"] as const;
+export type GlassId = (typeof GLASS)[number];
+export type TintWindow = GlassId | "full";
+export const TINT_VIEWS: Record<TintWindow, Framing> = {
+  windshield: { az: 20, el: 20, w: 0.95, h: 0.5, tx: 0, ty: 1.1, tz: 0.75 },
+  front: { az: 78, el: 7, w: 0.78, h: 0.36, tx: 0.92, ty: 1.15, tz: -0.08 },
+  rear: { az: 106, el: 7, w: 0.62, h: 0.3, tx: 0.9, ty: 1.17, tz: -1.02 },
+  back: { az: 166, el: 22, w: 0.92, h: 0.5, tx: 0, ty: 1.18, tz: -1.3 },
+  full: { az: 118, el: 11, w: 2.6, h: 1.15, tx: 0, ty: 0.65, tz: -0.15 },
+};
+/** No film: factory glass. */
+export const NO_FILM = 0;
+
 /** The whole car, for "view entire vehicle" and the wrap studio. */
 export const OVERVIEW: Framing = { az: 38, el: 11, w: 2.75, h: 1.2, tx: 0, ty: 0.55, tz: 0.05 };
 
@@ -42,6 +59,14 @@ export const studio = {
   /** Which studio has the camera this frame, and how fully (0–1). Written by the director. */
   mode: null as StudioMode | null,
   weight: 0,
+  tint: {
+    win: "front" as TintWindow,
+    view: "front" as TintWindow | "overview",
+    /** Film VLT on each glass group, in percent; NO_FILM for factory glass. */
+    vlt: { windshield: NO_FILM, front: 35, rear: 35, back: 35 } as Record<GlassId, number>,
+    /** Bumped on each change, so the scene sweeps the new film on. */
+    changed: 0,
+  },
   ppf: { part: "front" as PartId, view: "front" as PartId | "overview", label: "", picked: 0 },
   wrap: {
     /** The film the visitor picked; null until they pick one, so the scroll film's color stays. */
@@ -62,9 +87,31 @@ export function pickPart(part: PartId) {
   resetOrbit();
 }
 
+/** Look at a window (or the whole car for "full"). */
+export function pickWindow(win: TintWindow) {
+  studio.tint.win = win;
+  studio.tint.view = win;
+  resetOrbit();
+}
+
+/** Put a shade on the chosen window, or on every window but the windshield for "full". */
+export function setShade(vlt: number) {
+  const t = studio.tint;
+  const groups: GlassId[] = t.win === "full" ? ["front", "rear", "back"] : [t.win];
+  for (const g of groups) t.vlt[g] = vlt;
+  // Picking a shade while backed out brings the camera in to the glass again.
+  if (t.view === "overview") t.view = t.win;
+  t.changed++;
+  studio.version++;
+}
+
+/** The shade shown for a window choice ("full" shows the front side windows'). */
+export const shadeOf = (win: TintWindow) => studio.tint.vlt[win === "full" ? "front" : win];
+
 /** "View entire vehicle": back out to the whole car, square on again. */
 export function viewWhole(mode: StudioMode) {
   if (mode === "ppf") studio.ppf.view = "overview";
+  if (mode === "tint") studio.tint.view = "overview";
   resetOrbit();
 }
 
@@ -99,7 +146,12 @@ export const stacked = () => window.matchMedia("(max-width: 1023px) and (max-asp
 
 /** The camera pose a studio wants right now. */
 export function studioPose(mode: StudioMode) {
-  const f = mode === "ppf" && studio.ppf.view !== "overview" ? PARTS[studio.ppf.view].view : OVERVIEW;
+  const f =
+    mode === "tint"
+      ? TINT_VIEWS[studio.tint.view === "overview" ? "full" : studio.tint.view]
+      : mode === "ppf" && studio.ppf.view !== "overview"
+        ? PARTS[studio.ppf.view].view
+        : OVERVIEW;
   const close = f.w < 2;
   const st = stacked();
   // Stacked screens are tall and narrow: give close-ups more room round the part, and let
@@ -116,7 +168,8 @@ export function studioPose(mode: StudioMode) {
     // Desktop: the panel is on the left, so the car sits right of centre. Stacked: the panel
     // is the bottom half, so the car sits in the top half.
     sx: st ? 0 : mode === "wrap" ? 0.2 : close ? 0.19 : 0.17,
-    sy: st ? 0.24 : 0,
+    // Stacked tint close-ups sit a little lower, leaving room above the glass for the shade tag.
+    sy: st ? (mode === "tint" ? 0.18 : 0.24) : 0,
   };
 }
 

@@ -4,14 +4,15 @@ Website for Next Level Tint & Vinyl Aesthetics, a window tint, paint protection 
 
 The whole page scrolls over one 3D scene (Three.js). A concept car sits on a turntable in a dark studio, with forge sparks rising round it and a breathing ribbon of molten light that drifts from bronze to deep sapphire. As you scroll, the camera circles the car through five chapters:
 
-1. **Window tint**: the driver's door opens and the windows darken shade by shade (70% to 5%).
+1. **Window tint**: the driver's door opens, then the camera moves in close on the side glass and the film sweeps on shade by shade (70% to 5%), with a floating tag beside the window showing the shade. At limo it pulls back to show the whole car blacked out.
 2. **PPF**: clear film sweeps over the front end, with labels on the hood, mirrors, fenders and bumper.
 3. **Vinyl wrap**: a full 360 round the car while it changes color, one 3M 2080 wrap at a time.
 4. **Ceramic coating**: the coating pours over the paint from the roof down and the gloss comes up.
 5. **From the shop floor**: the shop's own clips play on glass screens on a ring around the car.
 
-Two chapters are followed by a studio, where the visitor drives the car:
+Three chapters are followed by a studio, where the visitor drives the car:
 
+- **Tint studio** ("Compare every shade"): pick a window (front windshield, front side windows, rear side windows, rear windshield or the full vehicle) and a shade (5%, 15%, 20%, 30%, 35%, 50%, 70% or no film). The camera moves in to that glass, the film sweeps on, and a tag beside the window shows the shade. Each window keeps its own shade, so a visitor can build a mix like 50% front and 20% rear; "Full vehicle" sets every window but the windshield. A soft light inside the cabin during close-ups makes the seats show through clear glass and disappear behind dark film. "Get a quote for this" ticks Window tint and writes the whole combination into the notes.
 - **PPF studio** ("Pick a part, see it covered"): ten coverage options, from Front bumper to Full vehicle PPF. Picking one flies the camera to that part and outlines it in teal; switching parts glides from one to the next. Drag (or swipe sideways on a phone) to turn the car all the way round, and "View whole car" pulls back out. "Get a quote for this" ticks PPF in the quote form and writes the coverage into the notes.
 - **Wrap studio** ("Try every 3M color"): all 111 colors on the 3M 2080 chart, with search, finish filters (high gloss, gloss, satin, matte, metallic and pearl, color flip, carbon fiber, brushed, specialty), color families and a saved list (kept in the visitor's browser). The pick goes straight onto the car with its finish: flake that glints as it turns, flip colors that shift with the angle, carbon weave, brushed grain. It stays on the car as the visitor scrolls on down the page. Searching a color 3M doesn't make (rose gold, cherry red, British racing green…) shows the closest real 3M shades rather than inventing one.
 
@@ -33,6 +34,7 @@ Every word on the site lives in [`src/content.ts`](src/content.ts): phone, addre
 - **Quote form:** with `quoteEndpoint` empty, the form builds the request and lets the visitor text it to the shop. To receive requests by email instead, sign up for a form service that accepts a POST (Formspree, Basin, Netlify Forms…) and paste its URL into `quoteEndpoint`.
 - **Instagram or email:** fill in `instagram` or `email` and they appear in the contact panel.
 - **Wrap studio colors:** [`src/wrap-library.ts`](src/wrap-library.ts) holds the full 3M 2080 lineup, transcribed from 3M's chart: code, name, finish line, an approximate hex color, the effect (solid, metallic, flip, carbon, brushed, sparkle, matrix), color families and, for flip films, the second color. To add a film, add a `w(...)` line with its exact 3M code and name; to stop offering one, delete its line. The `ALIKE` list near the bottom maps common color names to the closest real 3M films.
+- **Tint shades and windows:** the studio's shades and their descriptions are `tintShades` in `content.ts`, and the window names and notes are `studios.tint`. How dark each shade draws follows its VLT (the glass multiplies the light behind it by roughly the film's VLT). The camera framing for each window is `TINT_VIEWS` in `studio.ts`; the chapter's close-up moves are the `tint` keys in `poses.ts`.
 - **PPF parts:** the names and notes are in `studios.ppf.parts` in `content.ts`; where each part sits on the car is in `nlParts` in [`shaders.ts`](src/three/shaders.ts), and the camera framing for each is `PARTS` in `studio.ts`.
 - **Wrap colors in the chapter:** `chapters.wraps.colors` lists the colors the car goes through, in order: name, finish, code, hex color and `kind` (gloss, metallic, satin, matte or flip). The first is the car before it's wrapped; the chapter grows longer for each color added. The hex values were sampled from the 3M chart, so they're approximate.
 
