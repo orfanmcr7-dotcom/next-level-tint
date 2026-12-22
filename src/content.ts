@@ -116,6 +116,50 @@ export const chapters = {
     "A 3D concept car on a turntable, wrapped in forge sparks and molten light. As you scroll, the camera circles the car: the driver's door opens and the windows darken shade by shade, clear film sweeps over the front end, a wrap turns the paint from bronze to deep sapphire, and a ceramic coating pours over it from the roof down.",
 };
 
+/**
+ * The two hands-on studios, each straight after its 3D chapter. PPF: pick a part and the
+ * camera goes to it. Wraps: the full 3M 2080 lineup (in src/wrap-library.ts) on the car.
+ */
+export const studios = {
+  ppf: {
+    id: "ppf-studio",
+    kicker: "Build your coverage",
+    title: "Pick a part, see it covered",
+    body: "Choose a part and the camera goes straight to it, outlined where the film goes. Drag the car to turn it all the way round.",
+    partsLabel: "Select a vehicle part",
+    parts: [
+      { id: "front", name: "Full front package", note: "Front bumper, hood, front fenders, side mirrors and headlights." },
+      { id: "bumper", name: "Front bumper", note: "The whole front bumper, from the grille down to the lip." },
+      { id: "hood", name: "Hood", note: "The hood, wrapped round its leading edge." },
+      { id: "fenders", name: "Front fenders", note: "Both front fenders, round the wheel arches." },
+      { id: "mirrors", name: "Side mirrors", note: "Both mirror caps." },
+      { id: "headlights", name: "Headlights", note: "Clear film over the headlight lenses." },
+      { id: "doors", name: "Door panels", note: "The doors, where keys, bags and other car doors scuff them." },
+      { id: "rockers", name: "Rocker panels", note: "The low sides between the wheels, where the tires throw grit." },
+      { id: "rear", name: "Rear bumper", note: "The rear bumper, including the top where bags slide over it." },
+      { id: "full", name: "Full vehicle PPF", note: "Every painted panel on the car." },
+    ],
+    quote: "Get a quote for this",
+    noWebgl: "Your browser isn't showing the 3D car, so picks won't show on it. You can still choose a part and ask for a quote.",
+  },
+  wrap: {
+    id: "wrap-studio",
+    kicker: "Wrap studio",
+    title: "Try every 3M color",
+    body: "The full 3M 2080 Wrap Film lineup. Pick a color and it goes straight onto the car; drag to turn it and watch the finish catch the light.",
+    search: "Search colors",
+    searchHint: "Name, finish or code, like Nardo or G12",
+    finishLabel: "Finish",
+    familyLabel: "Color family",
+    saved: "Saved",
+    note: "Screens show wrap colors approximately. See the real film at the shop before you choose.",
+    quote: "Get a quote for this color",
+    noWebgl: "Your browser isn't showing the 3D car, so colors show on the swatch only.",
+  },
+  /** Turn controls over the car. */
+  hud: { hint: "Drag to turn", hintTouch: "Swipe sideways to turn", left: "Turn the car left", right: "Turn the car right", whole: "View whole car" },
+};
+
 export const services = {
   tint: {
     id: "tint",

@@ -171,7 +171,45 @@ uniform float uTime;
 uniform float uReveal;
 uniform vec2 uY;
 uniform vec3 uHot;
+uniform vec3 uTeal;
+// PPF studio: how lit each part is (0 bumper, 1 hood, 2 fenders, 3 mirrors / 4 headlights,
+// 5 doors, 6 rockers, 7 rear bumper), whole body, overall strength, seconds since the pick.
+uniform vec4 uPartA;
+uniform vec4 uPartB;
+uniform vec3 uPartC;
+// What this material is: 0 not bodywork, 1 paint, 2 dark trim panels, 3 headlight lenses,
+// 4 and 5 the paint and trim on the mirror caps.
+uniform float uKind;
 ${NOISE}
+float nlBand(float v, float a, float b, float s) {
+  return smoothstep(a - s, a + s, v) * (1.0 - smoothstep(b - s, b + s, v));
+}
+/**
+ * Where each PPF part is on this car, in metres as the scene places it (x across, y up,
+ * z along, the nose at +z): bumper face ahead of z 1.9 and below the headlights (y 0.78),
+ * hood top ahead of the windscreen, doors between z -0.92 and 0.76 above the sills
+ * (y 0.55), rear bumper behind z -1.9 and below the tail lights.
+ */
+vec2 nlParts(vec3 p, vec3 n) {
+  float lamp = step(2.5, uKind) * step(uKind, 3.5);
+  float mirrors = step(3.5, uKind);
+  float body = step(0.5, uKind) * (1.0 - lamp) * (1.0 - mirrors);
+  float ax = abs(p.x);
+  float bumper = body * smoothstep(1.86, 1.95, p.z) * (1.0 - smoothstep(0.74, 0.8, p.y));
+  float hood = body * nlBand(p.z, 1.42, 2.3, 0.02) * (1.0 - smoothstep(0.7, 0.78, ax)) * smoothstep(0.25, 0.55, n.y) * smoothstep(0.76, 0.82, p.y);
+  float fenders = body * nlBand(p.z, 0.8, 2.1, 0.02) * smoothstep(0.62, 0.72, ax) * nlBand(p.y, 0.3, 1.14, 0.02) * (1.0 - bumper) * (1.0 - hood);
+  float doors = body * nlBand(p.z, -0.92, 0.76, 0.015) * smoothstep(0.84, 0.9, ax) * nlBand(p.y, 0.55, 1.15, 0.015);
+  float rockers = body * nlBand(p.z, -1.12, 0.92, 0.03) * smoothstep(0.84, 0.92, ax) * (1.0 - smoothstep(0.53, 0.57, p.y));
+  float rear = body * (1.0 - smoothstep(-1.95, -1.86, p.z)) * (1.0 - smoothstep(0.93, 0.99, p.y));
+  // The lamps are thin strips, so the paint just round them lights up with them.
+  float lampArea = body * nlBand(ax, 0.3, 0.88, 0.02) * nlBand(p.y, 0.73, 0.92, 0.015) * smoothstep(1.76, 1.84, p.z);
+  float m = max(max(bumper * uPartA.x, hood * uPartA.y), max(fenders * uPartA.z, lampArea * uPartB.x));
+  m = max(m, max(doors * uPartB.y, max(rockers * uPartB.z, rear * uPartB.w)));
+  m = max(m, body * uPartC.x);
+  // Whole pieces (mirror caps, lamp lenses) have no edge inside them to outline; they glow instead.
+  float whole = max(mirrors * max(uPartA.w, uPartC.x), lamp * uPartB.x);
+  return vec2(m, whole);
+}
 `;
 
 /** Inserted at the top of main(): the car pours in from the floor up, its edge glowing. */
@@ -185,6 +223,20 @@ float nlRim = (1.0 - smoothstep(0.0, 0.16, nlEdge - vNlPos.y)) * step(uReveal, 0
 export const carRevealGlow = /* glsl */ `
 #include <emissivemap_fragment>
 totalEmissiveRadiance += uHot * nlRim * 7.0;
+// PPF studio: the picked part takes a teal film sheen, a crisp install line round its
+// edge, a slow scan across it, and a flash when it's first picked.
+if (uPartC.y > 0.001 && uKind > 0.5) {
+  // The panel's own shape, not its flake normal map, so part edges stay clean.
+  vec3 nlNW = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);
+  vec2 nlMM = nlParts(vNlPos, nlNW);
+  float nlM = max(nlMM.x, nlMM.y);
+  float nlEdgeLine = clamp(fwidth(nlMM.x) * 3.5, 0.0, 1.0) * step(0.02, nlMM.x);
+  float nlF = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.0);
+  float nlScan = exp(-abs(fract(vNlPos.z * 0.45 + vNlPos.y * 0.3 - uTime * 0.22) - 0.5) * 40.0);
+  float nlFlash = exp(-uPartC.z * 2.5);
+  float nlPulse = 0.85 + 0.15 * sin(uTime * 2.2);
+  totalEmissiveRadiance += uTeal * uPartC.y * (nlM * (0.015 + 0.2 * nlF + 0.14 * nlScan + 0.4 * nlFlash) * nlPulse + nlEdgeLine * 1.5 + nlMM.y * (0.05 + 1.1 * nlF) * nlPulse);
+}
 `;
 
 /** Paint only: wrap colors and finishes, PPF, coating and the slow liquid ripple. */
@@ -202,7 +254,10 @@ uniform vec3 uFlipA;
 uniform vec3 uFlipB;
 uniform vec3 uFinA; // roughness, metalness, clearcoat
 uniform vec3 uFinB;
-uniform vec3 uTeal;
+// Surface texture of each film: 0 plain, 1 metallic flake, 2 carbon fiber, 3 brushed,
+// 4 sparkle, 5 Matrix.
+uniform float uTexA;
+uniform float uTexB;
 vec3 nlFlow(vec3 p, float t) {
   return vec3(
     sin(p.y * 4.1 + t * 0.9 + sin(p.z * 2.7 + t * 0.5)),
@@ -212,19 +267,82 @@ vec3 nlFlow(vec3 p, float t) {
 }
 `;
 
-/** Where the new wrap has reached: it goes on from the tail toward the nose. */
+/**
+ * Where the new wrap has reached (it goes on from the tail toward the nose), then the
+ * film's surface: carbon weave, brushed grain, glitter or Matrix dimples, laid out on the
+ * plane each panel mostly faces and faded out where they'd shimmer smaller than a pixel.
+ */
 export const paintColor = /* glsl */ `
 #include <color_fragment>
 float nlWrapEdge = mix(uZ.x - 0.25, uZ.y + 0.25, uWrap);
 float nlWrapped = 1.0 - smoothstep(nlWrapEdge - 0.03, nlWrapEdge + 0.03, vNlPos.z);
 vec3 nlFin = mix(uFinA, uFinB, nlWrapped);
+
+float nlTex = nlWrapped > 0.5 ? uTexB : uTexA;
+vec2 nlBump = vec2(0.0);
+float nlShade = 1.0;
+float nlRough = 0.0;
+float nlSpark = 0.0;
+vec3 nlU = vec3(1.0, 0.0, 0.0);
+vec3 nlV = vec3(0.0, 1.0, 0.0);
+if (nlTex > 0.5) {
+  vec3 nlNW0 = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);
+  vec3 nlAx = abs(nlNW0);
+  if (nlAx.x > nlAx.y && nlAx.x > nlAx.z) { nlU = vec3(0.0, 0.0, 1.0); nlV = vec3(0.0, 1.0, 0.0); }
+  else if (nlAx.y > nlAx.z) { nlU = vec3(0.0, 0.0, 1.0); nlV = vec3(1.0, 0.0, 0.0); }
+  vec2 nlUV = vec2(dot(vNlPos, nlU), dot(vNlPos, nlV));
+  if (nlTex < 1.5 || (nlTex > 3.5 && nlTex < 4.5)) {
+    // Flake: a few cells catch the light at random, more of them for sparkle films.
+    float big = step(3.5, nlTex);
+    vec2 g = nlUV / mix(0.0035, 0.005, big);
+    vec2 c = floor(g);
+    float h = nlHash(vec3(c, 3.0));
+    float fw = max(fwidth(g.x), fwidth(g.y));
+    float fade = 1.0 - smoothstep(0.35, 1.1, fw);
+    vec3 fn = normalize(nlNW0 + (vec3(nlHash(vec3(c, 5.0)), nlHash(vec3(c, 9.0)), nlHash(vec3(c, 13.0))) - 0.5) * 0.9);
+    vec3 vw = normalize(cameraPosition - vNlPos);
+    vec3 r = reflect(-vw, fn);
+    float glint = pow(max(0.0, r.y), mix(80.0, 50.0, big)) + pow(max(0.0, dot(r, normalize(vec3(-0.8, 0.35, 0.3)))), 90.0) * 0.6;
+    nlSpark = glint * step(mix(0.9, 0.78, big), h) * fade * mix(0.25, 0.8, big);
+    nlShade = 1.0 + (h - 0.5) * mix(0.05, 0.25, big) * fade;
+  } else if (nlTex < 2.5) {
+    // Carbon fiber, 2x2 twill: each cell's tows run one way or the other in diagonal steps.
+    vec2 g = nlUV / 0.016;
+    vec2 c = floor(g);
+    vec2 f = fract(g);
+    float dir = step(2.0, mod(c.x + c.y, 4.0));
+    float across = mix(f.y, f.x, dir) * 2.0 - 1.0;
+    float fw = max(fwidth(g.x), fwidth(g.y));
+    float fade = 1.0 - smoothstep(0.35, 0.95, fw);
+    nlBump = mix(vec2(0.0, across), vec2(across, 0.0), dir) * 0.6 * fade;
+    nlShade = mix(1.0, mix(0.7, 1.35, dir) * (0.82 + 0.18 * (1.0 - across * across)), fade);
+    nlRough = (dir - 0.5) * 0.12 * fade;
+  } else if (nlTex < 3.5) {
+    // Brushed metal: fine grain running along the panel, a little uneven.
+    float fwg = fwidth(nlUV.y * 240.0);
+    float fade = 1.0 - smoothstep(0.6, 1.5, fwg);
+    float s1 = nlNoise(vec3(nlUV.x * 5.0, nlUV.y * 240.0, 0.0)) - 0.5;
+    float s2 = nlNoise(vec3(nlUV.x * 1.5, nlUV.y * 70.0, 4.0)) - 0.5;
+    nlShade = 1.0 + (s1 * 0.3 * fade + s2 * 0.16);
+    nlBump = vec2(0.0, s1 * 0.35 * fade + s2 * 0.12);
+    nlRough = s2 * 0.14;
+  } else {
+    // Matrix: a fine field of shallow dimples.
+    vec2 g = nlUV / 0.007;
+    vec2 f = fract(g + vec2(0.5 * mod(floor(g.y), 2.0), 0.0)) - 0.5;
+    float fw = max(fwidth(g.x), fwidth(g.y));
+    float fade = 1.0 - smoothstep(0.4, 1.0, fw);
+    nlBump = f * smoothstep(0.48, 0.2, length(f)) * 1.4 * fade;
+    nlRough = -0.08 * fade * smoothstep(0.3, 0.1, length(f));
+  }
+}
 `;
 
 export const paintRoughness = /* glsl */ `
 #include <roughnessmap_fragment>
 float nlCoatEdge = mix(uY.y + 0.12, uY.x - 0.12, uGloss);
 float nlCoated = smoothstep(nlCoatEdge - 0.06, nlCoatEdge + 0.06, vNlPos.y);
-roughnessFactor = nlFin.x;
+roughnessFactor = clamp(nlFin.x + nlRough, 0.03, 1.0);
 roughnessFactor = mix(roughnessFactor, max(0.04, roughnessFactor * 0.3), nlCoated * 0.9);
 `;
 
@@ -237,9 +355,10 @@ metalnessFactor = nlFin.y;
 export const paintNormal = /* glsl */ `
 #include <normal_fragment_maps>
 normal = normalize(normal + uLiquid * 0.05 * (viewMatrix * vec4(nlFlow(vNlPos * 1.3, uTime), 0.0)).xyz);
+if (nlTex > 0.5) normal = normalize(normal + (viewMatrix * vec4(nlU * nlBump.x + nlV * nlBump.y, 0.0)).xyz);
 float nlFacing = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
 float nlShift = smoothstep(0.95, 0.25, nlFacing);
-diffuseColor.rgb = mix(mix(uColA, uFlipA, nlShift), mix(uColB, uFlipB, nlShift), nlWrapped);
+diffuseColor.rgb = mix(mix(uColA, uFlipA, nlShift), mix(uColB, uFlipB, nlShift), nlWrapped) * nlShade;
 `;
 
 export const paintCoat = /* glsl */ `
@@ -250,6 +369,7 @@ export const paintCoat = /* glsl */ `
 `;
 
 export const paintGlow = /* glsl */ `
+totalEmissiveRadiance += (diffuseColor.rgb * 0.6 + 0.4) * nlSpark;
 float nlFres = pow(1.0 - nlFacing, 3.0);
 float nlLive = step(0.002, uWrap) * step(uWrap, 0.998);
 totalEmissiveRadiance += (uColB * 1.6 + 0.25) * exp(-abs(vNlPos.z - nlWrapEdge) * 16.0) * nlLive * 1.8;

@@ -10,12 +10,18 @@ The whole page scrolls over one 3D scene (Three.js). A concept car sits on a tur
 4. **Ceramic coating**: the coating pours over the paint from the roof down and the gloss comes up.
 5. **From the shop floor**: the shop's own clips play on glass screens on a ring around the car.
 
+Two chapters are followed by a studio, where the visitor drives the car:
+
+- **PPF studio** ("Pick a part, see it covered"): ten coverage options, from Front bumper to Full vehicle PPF. Picking one flies the camera to that part and outlines it in teal; switching parts glides from one to the next. Drag (or swipe sideways on a phone) to turn the car all the way round, and "View whole car" pulls back out. "Get a quote for this" ticks PPF in the quote form and writes the coverage into the notes.
+- **Wrap studio** ("Try every 3M color"): all 111 colors on the 3M 2080 chart, with search, finish filters (high gloss, gloss, satin, matte, metallic and pearl, color flip, carbon fiber, brushed, specialty), color families and a saved list (kept in the visitor's browser). The pick goes straight onto the car with its finish: flake that glints as it turns, flip colors that shift with the angle, carbon weave, brushed grain. It stays on the car as the visitor scrolls on down the page. Searching a color 3M doesn't make (rose gold, cherry red, British racing green…) shows the closest real 3M shades rather than inventing one.
+
 Each chapter is followed by the full details for that service, read over a darkened scene. Visitors who ask for reduced motion get a fixed camera and a plain video grid, and browsers without WebGL2 get a still poster.
 
 How it fits together:
 
 - [`src/three/poses.ts`](src/three/poses.ts): the film as keyframes pinned to sections of the page (camera angle, door, tint, wrap color and so on). Change the camera moves here.
-- [`src/three/director.ts`](src/three/director.ts): reads the scroll position each frame and eases the scene toward the right keyframe.
+- [`src/three/director.ts`](src/three/director.ts): reads the scroll position each frame and eases the scene toward the right keyframe. While a studio is on screen it hands the camera to the studio.
+- [`src/three/studio.ts`](src/three/studio.ts): the studios' shared state, camera framing for each PPF part, and dragging. [`src/components/studio.tsx`](src/components/studio.tsx): the studio panels.
 - [`src/three/scene.ts`](src/three/scene.ts) and [`shaders.ts`](src/three/shaders.ts): the renderer, the car's materials, sky, floor, sparks and footage screens. Loaded after the page is up.
 - [`public/car3d/car.glb`](public/car3d): the car. "Car Concept" by Eric Chadwick, © Darmstadt Graphics Group GmbH, CC BY 4.0 (credited in the footer), with the Khronos logos removed, a Next Level plate added and the file compressed.
 
@@ -26,7 +32,9 @@ Every word on the site lives in [`src/content.ts`](src/content.ts): phone, addre
 - **Add a review:** add `{ quote, stars, source }` to `reviews.items`. Quote reviews word for word.
 - **Quote form:** with `quoteEndpoint` empty, the form builds the request and lets the visitor text it to the shop. To receive requests by email instead, sign up for a form service that accepts a POST (Formspree, Basin, Netlify Forms…) and paste its URL into `quoteEndpoint`.
 - **Instagram or email:** fill in `instagram` or `email` and they appear in the contact panel.
-- **Wrap colors:** `chapters.wraps.colors` lists the colors the car goes through, in order: name, finish, code, hex color and `kind` (gloss, metallic, satin, matte or flip). The first is the car before it's wrapped; the chapter grows longer for each color added. The hex values were sampled from the 3M chart, so they're approximate.
+- **Wrap studio colors:** [`src/wrap-library.ts`](src/wrap-library.ts) holds the full 3M 2080 lineup, transcribed from 3M's chart: code, name, finish line, an approximate hex color, the effect (solid, metallic, flip, carbon, brushed, sparkle, matrix), color families and, for flip films, the second color. To add a film, add a `w(...)` line with its exact 3M code and name; to stop offering one, delete its line. The `ALIKE` list near the bottom maps common color names to the closest real 3M films.
+- **PPF parts:** the names and notes are in `studios.ppf.parts` in `content.ts`; where each part sits on the car is in `nlParts` in [`shaders.ts`](src/three/shaders.ts), and the camera framing for each is `PARTS` in `studio.ts`.
+- **Wrap colors in the chapter:** `chapters.wraps.colors` lists the colors the car goes through, in order: name, finish, code, hex color and `kind` (gloss, metallic, satin, matte or flip). The first is the car before it's wrapped; the chapter grows longer for each color added. The hex values were sampled from the 3M chart, so they're approximate.
 
 ## Change the photos and video
 

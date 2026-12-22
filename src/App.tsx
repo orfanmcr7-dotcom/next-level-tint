@@ -7,6 +7,7 @@ import { Nav } from "@/components/nav";
 import { Quote } from "@/components/quote";
 import { Reviews } from "@/components/reviews";
 import { CoatingBand, PpfBand, TintBand, WrapBand } from "@/components/services";
+import { PpfStudio, WrapStudio } from "@/components/studio";
 import { FilmWall } from "@/components/work";
 
 export default function App() {
@@ -25,8 +26,10 @@ export default function App() {
         <TintChapter />
         <TintBand />
         <PpfChapter />
+        <PpfStudio />
         <PpfBand />
         <WrapChapter />
+        <WrapStudio />
         <WrapBand />
         <CoatingChapter />
         <CoatingBand />

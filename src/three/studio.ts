@@ -1,0 +1,194 @@
+/**
+ * The two interactive studios (PPF coverage and wrap colors) share the scroll film's
+ * camera. While a studio section fills the screen, the director takes the camera from
+ * here instead of from the scroll keyframes. The page writes picks and drags in; the
+ * director and the scene read them every frame. No three.js here, so the page can use
+ * it before the 3D code has loaded.
+ */
+
+export type StudioMode = "ppf" | "wrap";
+
+/** Where the camera looks for a view: angle round the car, height angle, half-size to fit, point looked at. */
+export type Framing = { az: number; el: number; w: number; h: number; tx: number; ty: number; tz: number };
+
+/**
+ * PPF parts as the shader knows them. Each picker option lights up one or more of these.
+ * 0 front bumper, 1 hood, 2 front fenders, 3 mirrors, 4 headlights, 5 doors, 6 rockers,
+ * 7 rear bumper, 8 every painted panel.
+ */
+export const REGIONS = 9;
+
+export const PARTS = {
+  front: { regions: [0, 1, 2, 3, 4], view: { az: 30, el: 15, w: 1.75, h: 0.95, tx: 0.1, ty: 0.7, tz: 1.25 } },
+  bumper: { regions: [0], view: { az: 12, el: 7, w: 1.2, h: 0.55, tx: 0, ty: 0.58, tz: 1.9 } },
+  hood: { regions: [1], view: { az: 18, el: 33, w: 1.15, h: 0.62, tx: 0, ty: 0.92, tz: 1.6 } },
+  fenders: { regions: [2], view: { az: 58, el: 9, w: 1.15, h: 0.6, tx: 0.85, ty: 0.68, tz: 1.35 } },
+  mirrors: { regions: [3], view: { az: 52, el: 13, w: 0.5, h: 0.3, tx: 1.02, ty: 1.1, tz: 0.18 } },
+  headlights: { regions: [4], view: { az: 26, el: 9, w: 0.62, h: 0.34, tx: 0.66, ty: 0.82, tz: 1.9 } },
+  doors: { regions: [5], view: { az: 88, el: 8, w: 1.3, h: 0.7, tx: 1.0, ty: 0.76, tz: -0.08 } },
+  rockers: { regions: [6], view: { az: 96, el: 3, w: 1.55, h: 0.55, tx: 1.0, ty: 0.44, tz: -0.08 } },
+  rear: { regions: [7], view: { az: 164, el: 9, w: 1.2, h: 0.6, tx: 0, ty: 0.66, tz: -1.95 } },
+  full: { regions: [8], view: { az: 40, el: 13, w: 2.75, h: 1.2, tx: 0, ty: 0.6, tz: 0.05 } },
+} satisfies Record<string, { regions: number[]; view: Framing }>;
+export type PartId = keyof typeof PARTS;
+
+/** The whole car, for "view entire vehicle" and the wrap studio. */
+export const OVERVIEW: Framing = { az: 38, el: 11, w: 2.75, h: 1.2, tx: 0, ty: 0.55, tz: 0.05 };
+
+/** A wrap as the scene draws it. */
+export type WrapLook = { code: string; hex: string; flip?: string; effect: string; line: string };
+
+export const studio = {
+  /** Which studio has the camera this frame, and how fully (0–1). Written by the director. */
+  mode: null as StudioMode | null,
+  weight: 0,
+  ppf: { part: "front" as PartId, view: "front" as PartId | "overview", label: "", picked: 0 },
+  wrap: {
+    /** The film the visitor picked; null until they pick one, so the scroll film's color stays. */
+    pick: null as WrapLook | null,
+    /** Below the wrap studio the car keeps the picked color; above it the scroll film plays. */
+    keep: false,
+  },
+  /** The visitor's own turn on top of the view: degrees, with a fling that slows down. */
+  orbit: { az: 0, el: 0, vAz: 0, dragging: false, touched: 0 },
+  /** Bumped on every change, so a still (reduced-motion) scene knows to redraw. */
+  version: 0,
+};
+
+export function pickPart(part: PartId) {
+  studio.ppf.part = part;
+  studio.ppf.view = part;
+  studio.ppf.picked = performance.now();
+  resetOrbit();
+}
+
+/** "View entire vehicle": back out to the whole car, square on again. */
+export function viewWhole(mode: StudioMode) {
+  if (mode === "ppf") studio.ppf.view = "overview";
+  resetOrbit();
+}
+
+export function resetOrbit() {
+  studio.orbit.az = 0;
+  studio.orbit.el = 0;
+  studio.orbit.vAz = 0;
+  studio.version++;
+}
+
+/** A turn by the buttons or the arrow keys. */
+export function nudge(dAz: number, dEl = 0) {
+  studio.orbit.az += dAz;
+  studio.orbit.el = clampEl(studio.orbit.el + dEl);
+  studio.orbit.vAz = 0;
+  studio.orbit.touched = performance.now();
+  studio.version++;
+}
+
+export function pickWrap(look: WrapLook) {
+  studio.wrap.pick = look;
+  studio.version++;
+}
+
+const EL_MIN = -3;
+const EL_MAX = 58;
+/** The visitor's tilt is an offset on the view's own height; keep it from running away. */
+const clampEl = (v: number) => Math.min(50, Math.max(-40, v));
+
+/** Stacked layout (car on top, panel below) on phones and portrait tablets. */
+export const stacked = () => window.matchMedia("(max-width: 1023px) and (max-aspect-ratio: 5/4), (max-width: 767px)").matches;
+
+/** The camera pose a studio wants right now. */
+export function studioPose(mode: StudioMode) {
+  const f = mode === "ppf" && studio.ppf.view !== "overview" ? PARTS[studio.ppf.view].view : OVERVIEW;
+  const close = f.w < 2;
+  const st = stacked();
+  // Stacked screens are tall and narrow: give close-ups more room round the part, and let
+  // the whole car fill a little more of the top half.
+  const k = st ? (close ? 1.22 : 0.92) : 1;
+  return {
+    az: f.az + studio.orbit.az,
+    el: Math.min(EL_MAX, Math.max(EL_MIN, f.el + studio.orbit.el)),
+    w: f.w * k,
+    h: f.h * k,
+    tx: f.tx,
+    ty: f.ty,
+    tz: f.tz,
+    // Desktop: the panel is on the left, so the car sits right of centre. Stacked: the panel
+    // is the bottom half, so the car sits in the top half.
+    sx: st ? 0 : mode === "wrap" ? 0.2 : close ? 0.19 : 0.17,
+    sy: st ? 0.24 : 0,
+  };
+}
+
+/** Fling and the wrap studio's slow turntable. Called by the director each frame. */
+export function stepOrbit(dt: number, reduced: boolean) {
+  const o = studio.orbit;
+  if (!o.dragging && o.vAz) {
+    o.az += o.vAz * dt;
+    o.vAz *= Math.exp(-dt * 3.2);
+    if (Math.abs(o.vAz) < 1) o.vAz = 0;
+  }
+  const idle = performance.now() - o.touched > 4000;
+  if (!reduced && studio.mode === "wrap" && studio.weight > 0.9 && idle && !o.dragging) o.az -= 6 * dt;
+}
+
+/** Pointer drags on a studio section turn the car. Returns the cleanup. */
+export function bindDrag(el: HTMLElement, ignore: (t: Element) => boolean) {
+  let id = -1;
+  let lastX = 0;
+  let lastY = 0;
+  let lastT = 0;
+  let v = 0;
+  const down = (e: PointerEvent) => {
+    if (e.button !== 0 || ignore(e.target as Element)) return;
+    id = e.pointerId;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    lastT = performance.now();
+    v = 0;
+    studio.orbit.dragging = true;
+    studio.orbit.vAz = 0;
+    studio.orbit.touched = lastT;
+    el.setPointerCapture?.(id);
+    el.classList.add("is-dragging");
+  };
+  const move = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    const now = performance.now();
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    // Drag right and the car turns right with your hand, like spinning a model on a table.
+    const k = 300 / Math.max(320, Math.min(window.innerWidth, 1200));
+    const dAz = -dx * k;
+    studio.orbit.az += dAz;
+    // Touch only turns the car (vertical swipes scroll the page); a mouse can also tilt.
+    if (e.pointerType === "mouse") studio.orbit.el = clampEl(studio.orbit.el + dy * 0.18);
+    const dt = Math.max(1, now - lastT) / 1000;
+    v = v * 0.6 + (dAz / dt) * 0.4;
+    lastT = now;
+    studio.orbit.touched = now;
+    studio.version++;
+  };
+  const up = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    id = -1;
+    studio.orbit.dragging = false;
+    // Keep spinning on a flick, if the hand was still moving when it let go.
+    const recent = performance.now() - lastT < 80;
+    studio.orbit.vAz = recent ? Math.max(-720, Math.min(720, v)) : 0;
+    studio.orbit.touched = performance.now();
+    el.classList.remove("is-dragging");
+  };
+  el.addEventListener("pointerdown", down);
+  el.addEventListener("pointermove", move);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  return () => {
+    el.removeEventListener("pointerdown", down);
+    el.removeEventListener("pointermove", move);
+    el.removeEventListener("pointerup", up);
+    el.removeEventListener("pointercancel", up);
+  };
+}

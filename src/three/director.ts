@@ -1,4 +1,5 @@
 import { CAMERA_KEYS, KEYS, START, STATE_KEYS, type Pose } from "@/three/poses";
+import { stepOrbit, studio, studioPose, type StudioMode } from "@/three/studio";
 
 /**
  * Turns the scroll position into the scene's state, every frame.
@@ -14,6 +15,9 @@ export type SceneState = Pose & {
   stir: number;
   /** Has anything changed since the last frame? */
   moving: boolean;
+  /** An interactive studio holding the camera, and how fully (0–1). */
+  studioMode: StudioMode | null;
+  studioW: number;
 };
 
 type Mark = { y: number; pose: Pose };
@@ -22,6 +26,9 @@ type Listener = (s: SceneState) => void;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const ALL_KEYS = [...CAMERA_KEYS, ...STATE_KEYS];
+const unwrapNear = (a: number, ref: number) => a + 360 * Math.round((ref - a) / 360);
+/** What a studio clears away so the car can be inspected: no reading scrim, no film overlay, door shut, screens down. */
+const STUDIO_STATE = { dim: 0, film: 0, ppf: 0, door: 0, screens: 0 } as const;
 
 /** One fixed three-quarter view for visitors who ask for less motion. */
 const STILL = { az: 32, el: 7, w: 2.8, h: 1.2, tx: 0, ty: 0.55, tz: 0, sx: 0, sy: 0.08 } as const;
@@ -32,8 +39,12 @@ export function createDirector({ reduced }: { reduced: boolean }) {
   let marks: Mark[] = [];
   const listeners = new Set<Listener>();
   const chapterHooks = new Map<HTMLElement, (p: number, s: SceneState) => void>();
+  const studios = new Map<HTMLElement, StudioMode>();
   const target: Pose = { ...START };
-  const state: SceneState = { ...START, time: 0, stir: 0, moving: true };
+  const state: SceneState = { ...START, time: 0, stir: 0, moving: true, studioMode: null, studioW: 0 };
+  // After a visitor spins the car round in a studio, the scroll film carries on from
+  // whichever whole turn the camera ended up on, instead of unwinding back.
+  let azTurns = 0;
   let lastY = window.scrollY;
   let last = performance.now();
   let raf = 0;
@@ -92,8 +103,44 @@ export function createDirector({ reduced }: { reduced: boolean }) {
       Object.assign(target, STILL, phone ? { sx: 0, sy: 0.18 } : { sx: 0.18 }, { door: 0 });
     }
 
+    // A studio on screen takes the camera, fading in as its section arrives and out as it leaves.
+    const vh = window.innerHeight;
+    let sw = 0;
+    let mode: StudioMode | null = null;
+    let wrapAbove = false;
+    for (const [el, m] of studios) {
+      const r = el.getBoundingClientRect();
+      const w = Math.min(clamp01((0.6 * vh - r.top) / (0.5 * vh)), clamp01((r.bottom - 0.4 * vh) / (0.5 * vh)));
+      if (w > sw) {
+        sw = w;
+        mode = m;
+      }
+      if (m === "wrap" && r.bottom < 0.4 * vh) wrapAbove = true;
+    }
+    if (reduced || snap) sw = sw > 0.5 ? 1 : 0;
+    if (!sw) mode = null;
+    studio.mode = mode;
+    studio.weight = sw;
+    studio.wrap.keep = wrapAbove;
+    stepOrbit(dt, reduced);
+    const nominal = target.az;
+    if (mode) {
+      const pose = studioPose(mode);
+      const e = smooth(sw);
+      azTurns = 360 * Math.round((state.az - nominal) / 360);
+      const from = nominal + azTurns;
+      const to = unwrapNear(pose.az, state.az);
+      target.az = from + (to - from) * e;
+      for (const k of CAMERA_KEYS) if (k !== "az") target[k] += (pose[k] - target[k]) * e;
+      for (const [k, v] of Object.entries(STUDIO_STATE)) target[k as keyof Pose] += (v - target[k as keyof Pose]) * e;
+    } else target.az = nominal + azTurns;
+    state.studioMode = mode;
+    state.studioW = sw;
+
     // Ease toward the target: heavier for the camera, a touch quicker for the materials.
-    const kc = reduced || snap ? 1 : 1 - Math.exp(-dt * 3.2);
+    // Under the visitor's hand the camera follows closely; picking a part glides there.
+    const rate = mode ? 3.2 + ((studio.orbit.dragging ? 11 : 4.4) - 3.2) * sw : 3.2;
+    const kc = reduced || snap ? 1 : 1 - Math.exp(-dt * rate);
     const ks = reduced || snap ? 1 : 1 - Math.exp(-dt * 4.5);
     let delta = 0;
     for (const k of ALL_KEYS) {
@@ -108,7 +155,6 @@ export function createDirector({ reduced }: { reduced: boolean }) {
     if (!reduced) state.time += dt;
     state.moving = !reduced || delta > 0.0005;
 
-    const vh = window.innerHeight;
     for (const [el, hook] of chapterHooks) {
       const r = el.getBoundingClientRect();
       hook(clamp01(-r.top / Math.max(1, r.height - vh)), state);
@@ -136,6 +182,13 @@ export function createDirector({ reduced }: { reduced: boolean }) {
       chapterHooks.set(el, fn);
       return () => {
         chapterHooks.delete(el);
+      };
+    },
+    /** A section that, while it fills the screen, hands the camera to the visitor. */
+    addStudio(el: HTMLElement, mode: StudioMode) {
+      studios.set(el, mode);
+      return () => {
+        studios.delete(el);
       };
     },
     measure,

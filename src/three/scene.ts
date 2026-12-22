@@ -31,6 +31,7 @@ import {
   TextureLoader,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
   VideoTexture,
@@ -47,6 +48,7 @@ import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
 import { chapters, work } from "@/content";
 import type { SceneState } from "@/three/director";
 import { REEL } from "@/three/poses";
+import { PARTS, REGIONS, studio, type PartId, type WrapLook } from "@/three/studio";
 import { reelControl } from "@/three/support";
 import * as G from "@/three/shaders";
 
@@ -70,11 +72,65 @@ const FINISH = {
   matte: [0.78, 0.05, 0.0],
   flip: [0.36, 0.6, 0.45],
 } as const;
-const WRAP_COLORS = chapters.wraps.colors.map((c) => ({
+type Look = { code: string; color: Color; flip: Color; finish: Vector3; tex: number };
+const WRAP_COLORS: Look[] = chapters.wraps.colors.map((c) => ({
+  code: c.code,
   color: new Color(c.hex),
   flip: new Color("flip" in c ? c.flip : c.hex),
   finish: new Vector3(...FINISH[c.kind as keyof typeof FINISH]),
+  tex: 0,
 }));
+
+/**
+ * The wrap studio's films: how each 3M line and effect catches the light (roughness,
+ * metalness, clear coat), and which surface texture the shader draws on it.
+ */
+const SHEEN: Record<string, [number, number, number]> = {
+  "High Gloss": [0.09, 0.0, 1.0],
+  Gloss: [0.15, 0.0, 1.0],
+  Satin: [0.42, 0.2, 0.25],
+  Matte: [0.78, 0.05, 0.0],
+  Texture: [0.45, 0.3, 0.3],
+};
+// Metallic film is flake under a clear layer, not bare metal: at full metalness it only
+// mirrors the dark sky and a silver reads as gunmetal, so keep it paint-like.
+const METALLIC: Record<string, [number, number, number]> = {
+  "High Gloss": [0.24, 0.5, 1.0],
+  Gloss: [0.28, 0.5, 1.0],
+  Satin: [0.42, 0.45, 0.25],
+  Matte: [0.62, 0.4, 0.0],
+  Texture: [0.5, 0.4, 0.15],
+};
+const TEXTURE: Record<string, number> = { solid: 0, metallic: 1, flip: 1, carbon: 2, brushed: 3, sparkle: 4, matrix: 5 };
+const looks = new Map<string, Look>();
+function lookFor(w: WrapLook): Look {
+  let l = looks.get(w.code);
+  if (l) return l;
+  let fin = SHEEN[w.line] ?? SHEEN.Gloss;
+  if (w.effect === "metallic" || w.effect === "sparkle") fin = METALLIC[w.line] ?? METALLIC.Gloss;
+  if (w.effect === "flip") fin = w.line === "Satin" ? [0.36, 0.6, 0.45] : [0.24, 0.6, 1.0];
+  if (w.effect === "carbon") fin = [0.36, 0.3, 0.55];
+  if (w.effect === "brushed") fin = [0.3, 0.92, 0.25];
+  if (w.effect === "matrix") fin = [0.5, 0.2, 0.1];
+  if (w.code === "DM12") fin = [0.95, 0.0, 0.0];
+  l = { code: w.code, color: new Color(w.hex), flip: new Color(w.flip ?? w.hex), finish: new Vector3(...fin), tex: TEXTURE[w.effect] ?? 0 };
+  looks.set(w.code, l);
+  return l;
+}
+
+/** Where the 3D pin for each PPF pick points: a spot on the part, and the way that part faces. */
+const PART_PINS: Record<PartId, [number, number, number, number, number, number]> = {
+  front: [0, 1.0, 1.72, 0, 1, 0.35],
+  bumper: [0, 0.6, 2.13, 0, 0.1, 1],
+  hood: [0, 1.0, 1.72, 0, 1, 0.35],
+  fenders: [1.07, 0.88, 1.32, 1, 0.3, 0.15],
+  mirrors: [1.12, 1.15, 0.2, 1, 0.3, 0.3],
+  headlights: [0.68, 0.83, 1.98, 0.3, 0.1, 1],
+  doors: [1.1, 0.86, -0.12, 1, 0, 0],
+  rockers: [1.1, 0.42, -0.12, 1, -0.1, 0],
+  rear: [0, 0.74, -2.12, 0, 0.1, -1],
+  full: [0, 1.3, -0.1, 0, 1, 0],
+};
 
 const FOV = { wide: 30, tall: 40 };
 
@@ -86,7 +142,7 @@ export type SceneOptions = {
   reduced: boolean;
   /** Called once the car has loaded and the first frame with it is on screen. */
   onReady?: () => void;
-  /** Screen positions for the PPF labels, each frame. */
+  /** Screen positions for the PPF labels (and the PPF studio's pick, as `part`), each frame. */
   onLabels?: (points: Record<string, LabelPoint>) => void;
 };
 
@@ -371,6 +427,10 @@ export async function createScene(opts: SceneOptions) {
     uReveal: { value: reduced ? 1 : 0 },
     uY: { value: new Vector2(0, 1.3) },
     uHot: { value: PALETTE.hot },
+    uTeal: { value: PALETTE.teal },
+    uPartA: { value: new Vector4() },
+    uPartB: { value: new Vector4() },
+    uPartC: { value: new Vector3(0, 0, 9) },
   };
   const paintU = {
     uWrap: { value: 0 },
@@ -386,12 +446,15 @@ export async function createScene(opts: SceneOptions) {
     uFlipB: { value: WRAP_COLORS[0].flip.clone() },
     uFinA: { value: WRAP_COLORS[0].finish.clone() },
     uFinB: { value: WRAP_COLORS[0].finish.clone() },
-    uTeal: { value: PALETTE.teal },
+    uTexA: { value: 0 },
+    uTexB: { value: 0 },
   };
 
-  const patch = (m: Material, paint: boolean) => {
+  // kind (for the PPF studio): 0 not bodywork, 1 paint, 2 dark trim panels, 3 headlight lenses,
+  // 4 and 5 the paint and trim on the mirror caps.
+  const patch = (m: Material, paint: boolean, kind = 0) => {
     m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, shared, paint ? paintU : {});
+      Object.assign(shader.uniforms, shared, paint ? paintU : {}, { uKind: { value: kind } });
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", G.carVertexHead)
         .replace("#include <worldpos_vertex>", G.carVertexWorld);
@@ -434,8 +497,10 @@ export async function createScene(opts: SceneOptions) {
 
   const TINTED = new Set(["BodyDoorLWindow", "BodyDoorRWindow", "BodyWindowsRearSides", "BodyRearwindow"]);
   const patched = new Set<Material>();
+  const mirrorCaps: Mesh[] = [];
   car.traverse((o) => {
     if (!(o instanceof Mesh)) return;
+    if (/Mirror/.test(o.name) && /^Paint [12] Carmine$/.test((o.material as Material).name)) mirrorCaps.push(o);
     o.layers.enable(1);
     const mat = o.material as MeshStandardMaterial;
     if (mat.name === "Glass") {
@@ -463,8 +528,22 @@ export async function createScene(opts: SceneOptions) {
       mat.color.set(PALETTE.teal);
       mat.roughness = 0.35;
     }
-    patch(mat, paint);
+    const kind = paint ? 1 : mat.name === "Paint 2 Carmine" ? 2 : mat.name === "Headlight" ? 3 : 0;
+    patch(mat, paint, kind);
   });
+  // The mirror caps share the body's paint; give them their own copy so the PPF studio can pick them out.
+  const capCopies = new Map<Material, Material>();
+  for (const o of mirrorCaps) {
+    const src = o.material as MeshStandardMaterial;
+    let copy = capCopies.get(src);
+    if (!copy) {
+      const paint = src.name === "Paint 1 Carmine";
+      copy = src.clone();
+      patch(copy, paint, paint ? 4 : 5);
+      capCopies.set(src, copy);
+    }
+    o.material = copy;
+  }
 
   // Sit it on the floor, centred.
   const box = new Box3().setFromObject(car);
@@ -528,6 +607,8 @@ export async function createScene(opts: SceneOptions) {
 
   // ---- per frame
   const tmp = new Vector3();
+  const partPin = new Vector3();
+  const partNormal = new Vector3();
   const look = new Vector3();
   const toCam = new Vector3();
   let revealStart = -1;
@@ -535,6 +616,10 @@ export async function createScene(opts: SceneOptions) {
   let slow = 0;
   let lastNow = performance.now();
   let lastKey = "";
+  // The wrap studio's color change: a quick wipe from what's on the car to the pick.
+  const swap = { key: "film", on: false, t: 1, from: WRAP_COLORS[0], to: WRAP_COLORS[0] };
+  const partW = new Float32Array(REGIONS);
+  let partOn = 0;
 
   function placeCamera(s: SceneState) {
     const az = (s.az * Math.PI) / 180;
@@ -563,7 +648,10 @@ export async function createScene(opts: SceneOptions) {
     shadow.setOpacity(0.92 * Math.min(1, Math.max(0, reveal * 1.6 - 0.4)));
 
     // Under reduced motion only redraw when something actually changed.
-    const key = reduced ? `${s.dim.toFixed(3)}|${s.tint.toFixed(3)}|${s.wrap.toFixed(3)}|${s.gloss.toFixed(3)}|${s.reel.toFixed(3)}|${s.screens.toFixed(3)}|${s.ppf.toFixed(3)}|${s.film.toFixed(3)}|${width}x${height}` : "";
+    const key = reduced
+      ? `${s.dim.toFixed(3)}|${s.tint.toFixed(3)}|${s.wrap.toFixed(3)}|${s.gloss.toFixed(3)}|${s.reel.toFixed(3)}|${s.screens.toFixed(3)}|${s.ppf.toFixed(3)}|${s.film.toFixed(3)}|${width}x${height}` +
+        `|${s.az.toFixed(2)}|${s.el.toFixed(2)}|${s.w.toFixed(3)}|${s.tx.toFixed(3)}|${s.tz.toFixed(3)}|${s.sx.toFixed(3)}|${s.sy.toFixed(3)}|${s.studioW.toFixed(2)}|${studio.version}|${studio.wrap.keep}`
+      : "";
     if (reduced && key === lastKey && ready) return;
     lastKey = key;
 
@@ -581,15 +669,50 @@ export async function createScene(opts: SceneOptions) {
     const last = WRAP_COLORS.length - 1;
     const w = Math.min(last, Math.max(0, s.wrap));
     const i = Math.min(last - 1, Math.floor(w));
-    const a = WRAP_COLORS[Math.max(0, i)];
-    const b = WRAP_COLORS[Math.min(last, i + 1)];
-    paintU.uColA.value.copy(a.color);
-    paintU.uColB.value.copy(b.color);
-    paintU.uFlipA.value.copy(a.flip);
-    paintU.uFlipB.value.copy(b.flip);
-    paintU.uFinA.value.copy(a.finish);
-    paintU.uFinB.value.copy(b.finish);
-    paintU.uWrap.value = Math.min(1, Math.max(0, w - Math.max(0, i)));
+    const setLooks = (a: Look, b: Look, t: number) => {
+      paintU.uColA.value.copy(a.color);
+      paintU.uColB.value.copy(b.color);
+      paintU.uFlipA.value.copy(a.flip);
+      paintU.uFlipB.value.copy(b.flip);
+      paintU.uFinA.value.copy(a.finish);
+      paintU.uFinB.value.copy(b.finish);
+      paintU.uTexA.value = a.tex;
+      paintU.uTexB.value = b.tex;
+      paintU.uWrap.value = t;
+    };
+    // The wrap studio's pick shows while it's on screen, and stays on the car below it.
+    const pick = studio.wrap.pick && ((s.studioMode === "wrap" && s.studioW > 0.5) || studio.wrap.keep) ? studio.wrap.pick : null;
+    const filmNow = WRAP_COLORS[Math.round(w)];
+    const wantKey = pick ? pick.code : "film";
+    if (wantKey !== swap.key) {
+      const showing = swap.on ? (swap.t > 0.5 ? swap.to : swap.from) : filmNow;
+      const next = pick ? lookFor(pick) : filmNow;
+      swap.from = showing;
+      swap.to = next;
+      swap.key = wantKey;
+      swap.on = true;
+      swap.t = reduced || showing.code === next.code ? 1 : 0;
+    }
+    if (swap.on) {
+      if (swap.key === "film") swap.to = filmNow;
+      swap.t = Math.min(1, swap.t + Math.max(0, dt) / 650);
+      const e = swap.t * swap.t * (3 - 2 * swap.t);
+      setLooks(swap.from, swap.to, swap.t >= 1 ? 1 : e);
+      if (swap.key === "film" && swap.t >= 1) swap.on = false;
+    } else {
+      setLooks(WRAP_COLORS[Math.max(0, i)], WRAP_COLORS[Math.min(last, i + 1)], Math.min(1, Math.max(0, w - Math.max(0, i))));
+    }
+
+    // PPF studio: light up the picked part, crossfading when the pick changes.
+    const inPpf = s.studioMode === "ppf";
+    const regions: number[] = inPpf ? PARTS[studio.ppf.part].regions : [];
+    const kp = reduced ? 1 : 1 - Math.exp(-Math.max(0, dt) / 1000 * 7);
+    for (let r = 0; r < REGIONS; r++) partW[r] += ((regions.includes(r) ? 1 : 0) - partW[r]) * kp;
+    partOn += ((inPpf ? Math.min(1, Math.max(0, (s.studioW - 0.25) / 0.6)) : 0) - partOn) * kp;
+    shared.uPartA.value.set(partW[0], partW[1], partW[2], partW[3]);
+    shared.uPartB.value.set(partW[4], partW[5], partW[6], partW[7]);
+    shared.uPartC.value.set(partW[8], partOn, reduced ? 9 : (now - studio.ppf.picked) / 1000);
+    scene.environmentIntensity = 1 + 0.18 * s.studioW;
     paintU.uFilm.value = s.film;
     paintU.uPPF.value = s.ppf;
     paintU.uGloss.value = s.gloss;
@@ -623,6 +746,14 @@ export async function createScene(opts: SceneOptions) {
         toCam.copy(camera.position).sub(p).normalize();
         out[name] = { x: ((tmp.x + 1) / 2) * width, y: ((1 - tmp.y) / 2) * height, front: toCam.dot(sideNormal[name]) > 0.05 };
       }
+      // The PPF pick's pin goes on whichever side of the car the camera is.
+      const [px, py, pz, nx, ny, nz] = PART_PINS[studio.ppf.part];
+      const side = camera.position.x < 0 ? -1 : 1;
+      partPin.set(px * side, py, pz);
+      partNormal.set(nx * side, ny, nz).normalize();
+      tmp.copy(partPin).project(camera);
+      toCam.copy(camera.position).sub(partPin).normalize();
+      out.part = { x: ((tmp.x + 1) / 2) * width, y: ((1 - tmp.y) / 2) * height, front: toCam.dot(partNormal) > 0.02 };
       opts.onLabels(out);
     }
 

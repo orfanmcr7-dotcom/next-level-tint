@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { chapters } from "@/content";
 import { getDirector } from "@/three/director";
 import type { LabelPoint } from "@/three/scene";
+import { studio } from "@/three/studio";
 import { supportsWebGL2 } from "@/three/support";
 
 const LABELS = Object.entries(chapters.ppf.labels);
@@ -19,6 +20,7 @@ export function Cinema() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   const pins = useRef<(HTMLDivElement | null)[]>([]);
+  const partPin = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = root.current!;
@@ -41,6 +43,27 @@ export function Cinema() {
         pin.style.opacity = o.toFixed(3);
         if (p && o > 0) pin.style.transform = `translate3d(${(p.x - 4.5).toFixed(1)}px, ${(p.y - 14).toFixed(1)}px, 0)`;
       });
+
+      // The PPF studio's pick: one pin on the part, kept clear of the studio's panel.
+      const pin = partPin.current!;
+      const p = points.part;
+      const show2 = s.studioMode === "ppf" ? Math.min(1, Math.max(0, (s.studioW - 0.7) / 0.3)) : 0;
+      let ok = false;
+      if (p && show2 > 0) {
+        const panel = document.querySelector<HTMLElement>('[data-studio="ppf"] .studio-panel')?.getBoundingClientRect();
+        const hud = document.querySelector<HTMLElement>('[data-studio="ppf"] .studio-hud')?.getBoundingClientRect();
+        const below = panel && panel.top > window.innerHeight * 0.3 ? panel.top : window.innerHeight;
+        const left = panel && panel.top <= window.innerHeight * 0.3 ? panel.right : 0;
+        const top = hud && hud.top < window.innerHeight * 0.3 ? hud.bottom : 70;
+        ok = p.front && p.x > left + 12 && p.x < window.innerWidth - 150 && p.y > top + 16 && p.y < below - 18;
+      }
+      const o2 = ok ? show2 : 0;
+      pin.style.opacity = o2.toFixed(3);
+      if (p && o2 > 0) {
+        pin.style.transform = `translate3d(${(p.x - 4.5).toFixed(1)}px, ${(p.y - 14).toFixed(1)}px, 0)`;
+        const span = pin.firstElementChild!;
+        if (span.textContent !== studio.ppf.label) span.textContent = studio.ppf.label;
+      }
     };
 
     if (!supportsWebGL2()) return () => offOverlay();
@@ -91,6 +114,9 @@ export function Cinema() {
             <span>{text}</span>
           </div>
         ))}
+        <div ref={partPin} className="scene-pin is-part">
+          <span />
+        </div>
       </div>
     </div>
   );
