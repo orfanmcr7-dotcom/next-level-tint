@@ -11,6 +11,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: pages
@@ -39,5 +40,17 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # If Pages is also set to "Deploy from a branch", GitHub publishes the raw source on every
+      # push too. Wait for that to finish so the built site always lands last.
+      - name: Wait for GitHub's branch build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 36); do
+            busy=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pages-build-deployment --commit "$GITHUB_SHA" \
+              --json status --jq '[.[] | select(.status != "completed")] | length' 2>/dev/null || echo 0)
+            [ "${busy:-0}" = "0" ] && break
+            sleep 10
+          done
       - id: deployment
         uses: actions/deploy-pages@v5
