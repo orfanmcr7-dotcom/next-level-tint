@@ -53,7 +53,8 @@ export const hero = {
   words: ["Tint.", "PPF.", "Wraps."],
   sub: "Ceramic window tint, PPF, vinyl wraps and Ceramic Pro coating in Chantilly, VA, fitted to your car by hand.",
   primary: { href: "#quote", label: "Get a free quote" },
-  scrollHint: "Scroll to see each one on the car",
+  scrollHint: "Scroll, and watch it happen on the car",
+  where: "Chantilly, VA",
 };
 
 /** Window film shades, darkest last. VLT = visible light transmission. */
@@ -65,36 +66,54 @@ export const shades = [
   { vlt: 5, name: "Limo", note: "Maximum privacy. In Virginia, only behind the driver on SUVs and pickups." },
 ] as const;
 
-export const stage = {
-  beats: [
-    {
-      id: "tint",
-      short: "Tint",
-      title: "Window tint",
-      body: "Ceramic film blocks 99% of UV and rejects heat without going mirror-dark. You choose how much light gets through.",
-      readoutLabel: "Light through the glass",
-    },
-    {
-      id: "ppf",
-      short: "PPF",
-      title: "Paint protection film",
-      body: "Clear urethane over the parts that take the hits from the road. Light swirls in the top coat heal with heat.",
-      readoutLabel: "Shown: full front",
-    },
-    {
-      id: "wrap",
-      short: "Wrap",
-      title: "Vinyl wrap",
-      body: "A new color without a respray. The factory paint stays protected underneath, and the wrap peels off clean when you're done.",
-      readoutLabel: "Shown: satin midnight blue",
-    },
-  ],
-  finale: {
-    title: "All three, planned in one visit",
-    body: "Tell us the car and what you're after. We'll put the film, the shade and the finish together.",
+/** The four 3D chapters, in scroll order. Each is followed by its full details section. */
+export const chapters = {
+  tint: {
+    id: "tint",
+    kicker: "Window tint",
+    title: "Choose how much light gets in",
+    body: "Ceramic film blocks 99% of UV and rejects heat without going mirror-dark. Scroll and the film goes on shade by shade.",
+    readoutLabel: "Light through the glass",
   },
-  ppfLabels: ["Hood", "Mirrors", "Fenders", "Bumper"],
-  carAlt: "A silver Dodge Challenger. As you scroll, the driver's door opens, the windows darken shade by shade, film goes on the front, and a blue wrap wipes over the paint.",
+  ppf: {
+    id: "ppf",
+    kicker: "Paint protection film",
+    title: "Clear armor for the front end",
+    body: "Clear urethane over the parts that take the hits from the road. Light swirls in the top coat heal with heat.",
+    note: "Shown: full front",
+    labels: { hood: "Hood", mirrors: "Mirrors", fenders: "Fenders", bumper: "Bumper" },
+  },
+  wraps: {
+    id: "wraps",
+    kicker: "Vinyl wrap",
+    title: "Any color, no respray",
+    body: "Keep scrolling and the car changes color, one wrap at a time. The factory paint stays protected underneath, and the wrap peels off clean when you're done.",
+    /**
+     * Colors from the 3M 2080 Wrap Film chart the shop sent. Hex values were sampled from
+     * the chart image, so they're approximate. `kind` sets how the film catches the light.
+     * The first color is the car before it's wrapped; the last one stays on for the rest of the page.
+     */
+    colors: [
+      { name: "Liquid Copper", finish: "Gloss", code: "G344", hex: "#d8692a", kind: "metallic" },
+      { name: "Citric Acid", finish: "High Gloss", code: "HG65", hex: "#a2d204", kind: "gloss" },
+      { name: "Hot Rod Red", finish: "Gloss", code: "G13", hex: "#cf2a1c", kind: "gloss" },
+      { name: "Key West", finish: "Satin", code: "S57", hex: "#06bfc1", kind: "satin" },
+      { name: "Military Green", finish: "Matte", code: "M26", hex: "#414b3a", kind: "matte" },
+      { name: "Flip Psychedelic", finish: "Satin", code: "SP281", hex: "#a9c2d6", flip: "#d68fcf", kind: "flip" },
+      { name: "Deep Blue Metallic", finish: "Gloss", code: "G217", hex: "#1d4fc8", kind: "metallic" },
+    ],
+    note: "3M 2080 Wrap Film colors. Screens show them approximately, so see the real film in the shop.",
+  },
+  coating: {
+    id: "coating",
+    kicker: "Ceramic coating",
+    title: "A glass-hard layer of gloss",
+    body: "Ceramic Pro bonds to the clear coat and hardens. Deeper gloss, water that beads and runs off, and quicker washes.",
+    meter: "Gloss",
+  },
+  /** Read out to screen readers in place of the 3D scene. */
+  sceneLabel:
+    "A 3D concept car on a turntable, wrapped in forge sparks and molten light. As you scroll, the camera circles the car: the driver's door opens and the windows darken shade by shade, clear film sweeps over the front end, a wrap turns the paint from bronze to deep sapphire, and a ceramic coating pours over it from the roof down.",
 };
 
 export const services = {
@@ -234,6 +253,20 @@ export const work = {
       tag: "Stripes",
       title: "White stripes on a blue Charger",
       body: "Dual stripes run over the hood, through the grille and down the bumper.",
+    },
+    {
+      src: "media/white-stripes.mp4",
+      poster: "media/white-stripes.jpg",
+      tag: "Stripes",
+      title: "White stripe film going on a blue hood",
+      body: "The film is lifted and laid again until it sits straight, with green tape running down the middle as the guide.",
+    },
+    {
+      src: "media/satin-stripes.mp4",
+      poster: "media/satin-stripes.jpg",
+      tag: "Satin",
+      title: "Satin stripes on gloss black, in slow motion",
+      body: "Satin film against gloss paint, with a line of green tape along the edge of the stripe.",
     },
   ],
   wall: {

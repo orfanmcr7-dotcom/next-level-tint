@@ -30,7 +30,7 @@ const YEAR = new Date().getFullYear();
 
 export function Footer() {
   return (
-    <footer className="band border-t border-line pb-10">
+    <footer className="band relative z-[1] border-t border-line bg-ink pb-10">
       <div className="wrap">
         <div className="grid gap-10 md:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))]">
           <div>
@@ -62,6 +62,13 @@ export function Footer() {
         <Wordmark />
         <p className="mt-6 text-sm text-faint">
           © {YEAR} {business.legalName}
+        </p>
+        <p className="mt-2 max-w-[48rem] text-xs leading-relaxed text-faint">
+          3D car: “Car Concept” by Eric Chadwick, © Darmstadt Graphics Group GmbH, from a public-domain model by Unity Fan, used under{" "}
+          <a className="underline hover:text-fog" href="https://creativecommons.org/licenses/by/4.0/">
+            CC BY 4.0
+          </a>{" "}
+          and modified (logos removed, recolored). Wrap colors are approximations of 3M 2080 Wrap Film; 3M is a trademark of 3M Company.
         </p>
       </div>
     </footer>

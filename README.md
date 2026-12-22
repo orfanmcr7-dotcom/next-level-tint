@@ -2,7 +2,22 @@
 
 Website for Next Level Tint & Vinyl Aesthetics, a window tint, paint protection film, vinyl wrap and ceramic coating shop in Chantilly, VA.
 
-The top of the page is a scroll-driven scene built from one photo of a silver Dodge Challenger: the driver's door swings open in true perspective while the windows darken shade by shade, then clear film goes over the front end and a satin blue wrap wipes across the paint. The photo is cut into layers in `public/car/` (base car, tinted glass, wrapped paint, the door on its own, the floor shadow, the PPF area); `src/lib/car-photo.ts` holds the outlines measured on that photo and `src/lib/door.ts` the camera and hinge used for the door swing. Swapping in another car means re-cutting those layers and re-measuring the outlines. Below it are the services, real footage from the shop, the film wall, a client review, how a job goes, an FAQ and a quote form.
+The whole page scrolls over one 3D scene (Three.js). A concept car sits on a turntable in a dark studio, with forge sparks rising round it and a breathing ribbon of molten light that drifts from bronze to deep sapphire. As you scroll, the camera circles the car through five chapters:
+
+1. **Window tint**: the driver's door opens and the windows darken shade by shade (70% to 5%).
+2. **PPF**: clear film sweeps over the front end, with labels on the hood, mirrors, fenders and bumper.
+3. **Vinyl wrap**: a full 360 round the car while it changes color, one 3M 2080 wrap at a time.
+4. **Ceramic coating**: the coating pours over the paint from the roof down and the gloss comes up.
+5. **From the shop floor**: the shop's own clips play on glass screens on a ring around the car.
+
+Each chapter is followed by the full details for that service, read over a darkened scene. Visitors who ask for reduced motion get a fixed camera and a plain video grid, and browsers without WebGL2 get a still poster.
+
+How it fits together:
+
+- [`src/three/poses.ts`](src/three/poses.ts): the film as keyframes pinned to sections of the page (camera angle, door, tint, wrap color and so on). Change the camera moves here.
+- [`src/three/director.ts`](src/three/director.ts): reads the scroll position each frame and eases the scene toward the right keyframe.
+- [`src/three/scene.ts`](src/three/scene.ts) and [`shaders.ts`](src/three/shaders.ts): the renderer, the car's materials, sky, floor, sparks and footage screens. Loaded after the page is up.
+- [`public/car3d/car.glb`](public/car3d): the car. "Car Concept" by Eric Chadwick, © Darmstadt Graphics Group GmbH, CC BY 4.0 (credited in the footer), with the Khronos logos removed, a Next Level plate added and the file compressed.
 
 ## Change the words
 
@@ -11,10 +26,11 @@ Every word on the site lives in [`src/content.ts`](src/content.ts): phone, addre
 - **Add a review:** add `{ quote, stars, source }` to `reviews.items`. Quote reviews word for word.
 - **Quote form:** with `quoteEndpoint` empty, the form builds the request and lets the visitor text it to the shop. To receive requests by email instead, sign up for a form service that accepts a POST (Formspree, Basin, Netlify Forms…) and paste its URL into `quoteEndpoint`.
 - **Instagram or email:** fill in `instagram` or `email` and they appear in the contact panel.
+- **Wrap colors:** `chapters.wraps.colors` lists the colors the car goes through, in order: name, finish, code, hex color and `kind` (gloss, metallic, satin, matte or flip). The first is the car before it's wrapped; the chapter grows longer for each color added. The hex values were sampled from the 3M chart, so they're approximate.
 
 ## Change the photos and video
 
-Files live in [`public/media`](public/media). Clips are muted H.264 MP4s, 720×900 for the reel and 1280×720 for the film wall, each with a JPEG poster of its first frame. Strip phone metadata (it includes GPS) before adding new ones, for example, for a portrait phone clip:
+Files live in [`public/media`](public/media). Clips are muted H.264 MP4s, 720×900 for the reel and 1280×720 for the film wall, each with a JPEG poster of its first frame. Add a clip to `work.clips` in `src/content.ts` and it gets its own screen on the ring. Strip phone metadata (it includes GPS) before adding new ones, for example, for a portrait phone clip:
 
 ```bash
 ffmpeg -i IMG_1234.mov -map_metadata -1 -an -vf "crop=iw:iw*5/4,scale=720:900" -c:v libx264 -crf 25 -movflags +faststart public/media/new-clip.mp4
@@ -40,4 +56,4 @@ The built site is plain static files, so `dist/` also works on Netlify, Vercel o
 
 ## Built with
 
-Vite, React, TypeScript, Tailwind CSS v4 and GSAP (ScrollTrigger, DrawSVG, SplitText). Fonts: Archivo and JetBrains Mono, bundled with the site.
+Vite, React, TypeScript, Tailwind CSS v4, Three.js and GSAP. Fonts: Archivo and JetBrains Mono, bundled with the site.

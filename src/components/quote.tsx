@@ -57,7 +57,7 @@ export function Quote() {
   }
 
   return (
-    <section id="quote" className="band border-t border-line" aria-labelledby="quote-title">
+    <section id="quote" data-scene="quote" className="band border-t border-line" aria-labelledby="quote-title">
       <div className="wrap grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <div>
           <h2 id="quote-title" className="section-title display">

@@ -1,36 +1,11 @@
 import { LoopVideo } from "@/components/loop-video";
 import { work } from "@/content";
 
-export function Work() {
+/** The film wall. The job clips themselves play in the 3D reel (see ReelChapter). */
+export function FilmWall() {
   const { wall } = work;
   return (
     <>
-      <section id={work.id} className="band border-t border-line" aria-labelledby="work-title">
-        <div className="wrap">
-          <h2 id="work-title" className="section-title display">
-            {work.title}
-          </h2>
-          <p className="mt-5 max-w-[34rem] text-[17px] leading-relaxed text-muted">{work.intro}</p>
-
-          <ul className="reel mt-10" aria-label="Shop footage">
-            {work.clips.map((c) => (
-              <li key={c.src}>
-                <figure className="m-0">
-                  <div className="clip">
-                    <LoopVideo src={c.src} poster={c.poster} width={720} height={900} label={c.title} />
-                    <span className="clip-tag">{c.tag}</span>
-                  </div>
-                  <figcaption className="mt-4">
-                    <span className="block text-lg font-semibold">{c.title}</span>
-                    <span className="mt-1 block leading-relaxed text-muted">{c.body}</span>
-                  </figcaption>
-                </figure>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
       <section className="wall" aria-labelledby="wall-title">
         <LoopVideo
           src={wall.src}

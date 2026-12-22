@@ -1,0 +1,658 @@
+import {
+  ACESFilmicToneMapping,
+  AdditiveBlending,
+  BackSide,
+  Box3,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Group,
+  HalfFloatType,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  MeshDepthMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  type Object3D,
+  OrthographicCamera,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PMREMGenerator,
+  Points,
+  Quaternion,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  SRGBColorSpace,
+  type Texture,
+  TextureLoader,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  WebGLRenderTarget,
+  VideoTexture,
+} from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { HorizontalBlurShader } from "three/addons/shaders/HorizontalBlurShader.js";
+import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
+
+import { chapters, work } from "@/content";
+import type { SceneState } from "@/three/director";
+import { REEL } from "@/three/poses";
+import { reelControl } from "@/three/support";
+import * as G from "@/three/shaders";
+
+/** Linear-light palette. Bronze forge light drifting to deep sapphire; the shop's teal for film. */
+const PALETTE = {
+  warm: new Color("#b8692e"),
+  warmHot: new Color("#ffb066"),
+  cool: new Color("#1d3f9e"),
+  coolHot: new Color("#8fc2ff"),
+  teal: new Color("#82e5e5"),
+  hot: new Color("#ff7a2a"),
+};
+
+const DOOR_OPEN_DEG = 58;
+
+/** How each kind of wrap film catches the light: roughness, metalness, clear coat. */
+const FINISH = {
+  gloss: [0.16, 0.0, 1.0],
+  metallic: [0.3, 0.85, 1.0],
+  satin: [0.42, 0.25, 0.25],
+  matte: [0.78, 0.05, 0.0],
+  flip: [0.36, 0.6, 0.45],
+} as const;
+const WRAP_COLORS = chapters.wraps.colors.map((c) => ({
+  color: new Color(c.hex),
+  flip: new Color("flip" in c ? c.flip : c.hex),
+  finish: new Vector3(...FINISH[c.kind as keyof typeof FINISH]),
+}));
+
+const FOV = { wide: 30, tall: 40 };
+
+export type LabelPoint = { x: number; y: number; front: boolean };
+export type SceneOptions = {
+  canvas: HTMLCanvasElement;
+  modelUrl: string;
+  phone: boolean;
+  reduced: boolean;
+  /** Called once the car has loaded and the first frame with it is on screen. */
+  onReady?: () => void;
+  /** Screen positions for the PPF labels, each frame. */
+  onLabels?: (points: Record<string, LabelPoint>) => void;
+};
+
+/** Studio light for reflections: a long softbox overhead, warm and cool strips at the sides. */
+function studioEnvironment(renderer: WebGLRenderer) {
+  const s = new Scene();
+  const room = new Mesh(new BoxGeometry(30, 16, 30), new MeshBasicMaterial({ color: new Color(0.01, 0.01, 0.012), side: BackSide }));
+  room.position.y = 6;
+  s.add(room);
+  const panel = (w: number, h: number, color: string, power: number, pos: [number, number, number]) => {
+    const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: DoubleSide }));
+    m.position.set(...pos);
+    m.lookAt(0, 0.6, 0);
+    s.add(m);
+  };
+  panel(3, 11, "#fff3e6", 3.2, [0, 9, 0]);
+  panel(1.4, 7, "#ffb27a", 3.4, [-9, 3.5, 3]);
+  panel(1.4, 7, "#9cc4ff", 2.6, [9, 3.5, -3]);
+  panel(16, 0.6, "#ffe0c0", 1.6, [0, 1.4, 11]);
+  panel(16, 0.6, "#a8ccff", 1.3, [0, 1.4, -11]);
+  panel(16, 0.5, "#ffffff", 0.9, [11, 1.0, 0]);
+  const pmrem = new PMREMGenerator(renderer);
+  const env = pmrem.fromScene(s, 0.035).texture;
+  pmrem.dispose();
+  s.traverse((o) => {
+    if (o instanceof Mesh) {
+      o.geometry.dispose();
+      (o.material as Material).dispose();
+    }
+  });
+  return env;
+}
+
+/** Soft contact shadow under the car, baked from below (the three.js contact-shadow technique). */
+function contactShadow(renderer: WebGLRenderer, size: number) {
+  const group = new Group();
+  const rt = new WebGLRenderTarget(512, 512);
+  const rtBlur = new WebGLRenderTarget(512, 512);
+  rt.texture.generateMipmaps = rtBlur.texture.generateMipmaps = false;
+  const geo = new PlaneGeometry(size, size).rotateX(Math.PI / 2);
+  const plane = new Mesh(geo, new MeshBasicMaterial({ map: rt.texture, transparent: true, depthWrite: false, opacity: 0.92 }));
+  plane.renderOrder = 1;
+  plane.scale.y = -1;
+  plane.position.y = 0.004;
+  group.add(plane);
+  const blurPlane = new Mesh(geo);
+  blurPlane.visible = false;
+  blurPlane.layers.set(1);
+  group.add(blurPlane);
+  const cam = new OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 0, 0.9);
+  cam.rotation.x = Math.PI / 2;
+  cam.layers.set(1);
+  group.add(cam);
+  const depth = new MeshDepthMaterial();
+  depth.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );",
+      "gl_FragColor = vec4( vec3( 0.0 ), ( 1.0 - fragCoordZ ) * 1.15 );",
+    );
+  };
+  depth.depthTest = depth.depthWrite = false;
+  const hBlur = new ShaderMaterial(HorizontalBlurShader);
+  const vBlur = new ShaderMaterial(VerticalBlurShader);
+  hBlur.depthTest = vBlur.depthTest = false;
+
+  const blur = (amount: number) => {
+    blurPlane.visible = true;
+    blurPlane.material = hBlur;
+    hBlur.uniforms.tDiffuse.value = rt.texture;
+    hBlur.uniforms.h.value = amount / 256;
+    renderer.setRenderTarget(rtBlur);
+    renderer.render(blurPlane, cam);
+    blurPlane.material = vBlur;
+    vBlur.uniforms.tDiffuse.value = rtBlur.texture;
+    vBlur.uniforms.v.value = amount / 256;
+    renderer.setRenderTarget(rt);
+    renderer.render(blurPlane, cam);
+    blurPlane.visible = false;
+  };
+
+  return {
+    group,
+    setOpacity(v: number) {
+      (plane.material as MeshBasicMaterial).opacity = v;
+    },
+    bake(scene: Scene) {
+      const bg = scene.background;
+      scene.background = null;
+      scene.overrideMaterial = depth;
+      const alpha = renderer.getClearAlpha();
+      renderer.setClearAlpha(0);
+      renderer.setRenderTarget(rt);
+      renderer.clear();
+      renderer.render(scene, cam);
+      scene.overrideMaterial = null;
+      blur(3.2);
+      blur(1.4);
+      renderer.setRenderTarget(null);
+      renderer.setClearAlpha(alpha);
+      scene.background = bg;
+    },
+  };
+}
+
+function sparks(count: number) {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(count * 3), 3));
+  const seed = new Float32Array(count * 4);
+  for (let i = 0; i < seed.length; i++) seed[i] = Math.random();
+  g.setAttribute("aSeed", new BufferAttribute(seed, 4));
+  const m = new ShaderMaterial({
+    vertexShader: G.sparkVertex,
+    fragmentShader: G.sparkFragment,
+    uniforms: { uTime: { value: 0 }, uAmount: { value: 1 }, uStir: { value: 0 }, uPixel: { value: 1 }, uHue: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  });
+  const p = new Points(g, m);
+  p.frustumCulled = false;
+  return p;
+}
+
+/**
+ * The shop's clips on slim glass screens, spaced round a ring about the car. The ring
+ * turns so the clip being read sits in front of the camera; only that one (and the
+ * next, mid-turn) actually plays, the rest show their first frame.
+ */
+function footageRing(scene: Scene, { reduced, rim }: { reduced: boolean; rim: typeof PALETTE }) {
+  const ring = new Group();
+  ring.visible = false;
+  scene.add(ring);
+  const loader = new TextureLoader();
+  const step = (Math.PI * 2) / Math.max(3, work.clips.length + 1);
+  const height = 2.05;
+  const items = work.clips.map((clip, i) => {
+    const aspect = 720 / 900;
+    const poster = loader.load(clip.poster);
+    poster.colorSpace = SRGBColorSpace;
+    const u = {
+      uMap: { value: poster as Texture },
+      uAspect: { value: aspect },
+      uLight: { value: 0.4 },
+      uShow: { value: 0 },
+      uRim: { value: new Color() },
+      uDecode: { value: 0 },
+    };
+    const mesh = new Mesh(
+      new PlaneGeometry(height * aspect, height),
+      new ShaderMaterial({ vertexShader: G.screenVertex, fragmentShader: G.screenFragment, uniforms: u, transparent: true, side: DoubleSide }),
+    );
+    // Drawn after the car's glass, and writing depth, so nothing behind shows through the picture.
+    mesh.renderOrder = 3;
+    const holder = new Group();
+    holder.rotation.y = i * step;
+    mesh.position.set(0, REEL.height, REEL.radius);
+    holder.add(mesh);
+    ring.add(holder);
+    return { clip, mesh, u, poster, video: null as HTMLVideoElement | null, tex: null as VideoTexture | null };
+  });
+
+  const play = (it: (typeof items)[number], on: boolean) => {
+    if (on && !it.video) {
+      const v = document.createElement("video");
+      v.src = it.clip.src;
+      v.muted = v.loop = v.playsInline = true;
+      v.preload = "auto";
+      v.crossOrigin = "anonymous";
+      it.video = v;
+      it.tex = new VideoTexture(v);
+      it.tex.colorSpace = SRGBColorSpace;
+    }
+    const v = it.video;
+    if (!v || !it.tex) return;
+    if (on && !reelControl.paused && !reduced) {
+      if (v.paused) v.play().catch(() => {});
+      if (v.readyState >= 2 && it.u.uMap.value !== it.tex) {
+        it.u.uMap.value = it.tex;
+        it.u.uDecode.value = 1;
+      }
+    } else if (!v.paused) v.pause();
+  };
+
+  return {
+    update(s: SceneState, t: number) {
+      const show = Math.min(1, Math.max(0, s.screens));
+      ring.visible = show > 0.002;
+      const base = (REEL.az * Math.PI) / 180;
+      ring.rotation.y = base - s.reel * step;
+      items.forEach((it, i) => {
+        const near = Math.abs(s.reel - i);
+        const focus = Math.max(0, 1 - near);
+        it.u.uShow.value = show * (0.16 + 0.84 * focus);
+        it.u.uLight.value = 0.25 + 0.5 * focus;
+        it.u.uRim.value.copy(rim.warmHot).lerp(rim.coolHot, s.hue).multiplyScalar(0.25 + 0.35 * focus);
+        it.mesh.position.y = REEL.height + Math.sin(t * 0.6 + i * 1.7) * 0.04 + (1 - show) * -1.2;
+        it.mesh.rotation.z = Math.sin(t * 0.4 + i) * 0.012;
+        play(it, ring.visible && near < 0.75);
+      });
+    },
+    dispose() {
+      items.forEach((it) => {
+        it.video?.pause();
+        it.video?.removeAttribute("src");
+        it.tex?.dispose();
+        it.poster.dispose();
+      });
+    },
+  };
+}
+
+export async function createScene(opts: SceneOptions) {
+  const { canvas, phone, reduced } = opts;
+  const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", alpha: false });
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  const maxRatio = phone ? 1.5 : 1.75;
+  let ratio = Math.min(window.devicePixelRatio || 1, maxRatio);
+  renderer.setPixelRatio(ratio);
+
+  const scene = new Scene();
+  scene.environment = studioEnvironment(renderer);
+  scene.environmentIntensity = 1;
+
+  const camera = new PerspectiveCamera(FOV.wide, 1, 0.1, 400);
+
+  const sky = new Mesh(
+    new SphereGeometry(150, 48, 24),
+    new ShaderMaterial({
+      vertexShader: G.skyVertex,
+      fragmentShader: G.skyFragment,
+      side: BackSide,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uHue: { value: 0 },
+        uFlare: { value: 1 },
+        uWarm: { value: PALETTE.warm },
+        uWarmHot: { value: PALETTE.warmHot },
+        uCool: { value: PALETTE.cool },
+        uCoolHot: { value: PALETTE.coolHot },
+      },
+    }),
+  );
+  sky.renderOrder = -2;
+  sky.frustumCulled = false;
+  scene.add(sky);
+  const skyU = (sky.material as ShaderMaterial).uniforms;
+
+  const floor = new Mesh(
+    new PlaneGeometry(40, 40).rotateX(-Math.PI / 2),
+    new ShaderMaterial({
+      vertexShader: G.floorVertex,
+      fragmentShader: G.floorFragment,
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uTime: { value: 0 }, uHue: { value: 0 }, uWarm: { value: PALETTE.warm }, uCool: { value: PALETTE.cool } },
+    }),
+  );
+  floor.renderOrder = -1;
+  scene.add(floor);
+  const floorU = (floor.material as ShaderMaterial).uniforms;
+
+  const sparkCloud = sparks(phone ? 700 : 1600);
+  scene.add(sparkCloud);
+  const sparkU = (sparkCloud.material as ShaderMaterial).uniforms;
+
+  const shadow = contactShadow(renderer, 7.5);
+  scene.add(shadow.group);
+
+  // Post: bloom for the molten light, then tone mapping.
+  const rt = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: phone ? 2 : 4 });
+  const composer = new EffectComposer(renderer, rt);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new Vector2(256, 256), 0.6, 0.55, 0.88);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  // ---- the car
+  const shared = {
+    uTime: { value: 0 },
+    uReveal: { value: reduced ? 1 : 0 },
+    uY: { value: new Vector2(0, 1.3) },
+    uHot: { value: PALETTE.hot },
+  };
+  const paintU = {
+    uWrap: { value: 0 },
+    uFilm: { value: 0 },
+    uPPF: { value: 0 },
+    uGloss: { value: 0 },
+    uLiquid: { value: 1 },
+    uPpfZ: { value: 0.9 },
+    uZ: { value: new Vector2(-2.3, 2.3) },
+    uColA: { value: WRAP_COLORS[0].color.clone() },
+    uColB: { value: WRAP_COLORS[0].color.clone() },
+    uFlipA: { value: WRAP_COLORS[0].flip.clone() },
+    uFlipB: { value: WRAP_COLORS[0].flip.clone() },
+    uFinA: { value: WRAP_COLORS[0].finish.clone() },
+    uFinB: { value: WRAP_COLORS[0].finish.clone() },
+    uTeal: { value: PALETTE.teal },
+  };
+
+  const patch = (m: Material, paint: boolean) => {
+    m.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, shared, paint ? paintU : {});
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", G.carVertexHead)
+        .replace("#include <worldpos_vertex>", G.carVertexWorld);
+      let f = shader.fragmentShader
+        .replace("#include <common>", G.carFragmentHead + (paint ? G.paintFragmentHead : ""))
+        .replace("#include <clipping_planes_fragment>", G.carRevealClip)
+        .replace("#include <emissivemap_fragment>", G.carRevealGlow);
+      if (paint) {
+        f = f
+          .replace("#include <color_fragment>", G.paintColor)
+          .replace("#include <roughnessmap_fragment>", G.paintRoughness)
+          .replace("#include <metalnessmap_fragment>", G.paintMetalness)
+          .replace("#include <normal_fragment_maps>", G.paintNormal)
+          .replace("#include <lights_physical_fragment>", G.paintCoat)
+          .replace("totalEmissiveRadiance += uHot * nlRim * 7.0;", "totalEmissiveRadiance += uHot * nlRim * 7.0;\n" + G.paintGlow);
+      }
+      shader.fragmentShader = f;
+    };
+    m.customProgramCacheKey = () => (paint ? "nl-paint" : "nl-car");
+  };
+
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.loadAsync(opts.modelUrl);
+  const car = gltf.scene;
+
+  const glassTinted = new MeshPhysicalMaterial({
+    color: new Color("#0b0e12"),
+    metalness: 0,
+    roughness: 0.04,
+    transparent: true,
+    opacity: 0.3,
+    envMapIntensity: 1.6,
+    depthWrite: false,
+  });
+  const glassClear = glassTinted.clone();
+  glassClear.opacity = 0.22;
+  patch(glassTinted, false);
+  patch(glassClear, false);
+
+  const TINTED = new Set(["BodyDoorLWindow", "BodyDoorRWindow", "BodyWindowsRearSides", "BodyRearwindow"]);
+  const patched = new Set<Material>();
+  car.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    o.layers.enable(1);
+    const mat = o.material as MeshStandardMaterial;
+    if (mat.name === "Glass") {
+      o.material = TINTED.has(o.name) ? glassTinted : glassClear;
+      o.renderOrder = 2;
+      o.layers.disable(1);
+      return;
+    }
+    if (patched.has(mat)) return;
+    patched.add(mat);
+    const paint = mat.name === "Paint 1 Carmine";
+    if (paint && mat instanceof MeshPhysicalMaterial) {
+      mat.metalness = 1;
+      mat.roughness = 0.24;
+      mat.clearcoat = 1;
+      mat.clearcoatRoughness = 0.05;
+      mat.normalScale.multiplyScalar(0.35);
+    }
+    // The model's logo was wired in as a glow on trim, rims and mirrors; with the logo gone, turn that glow off.
+    if (!mat.emissiveMap && !["Headlight", "Brakelight", "Signallight", "Dashboard"].includes(mat.name)) mat.emissive.setRGB(0, 0, 0);
+    if (["Headlight", "Brakelight", "Signallight"].includes(mat.name)) mat.emissiveIntensity *= 0.45;
+    if (mat.name === "Paint 2 Carmine") mat.color.set("#0c0d10");
+    if (mat.name === "Interior 3 Carmine") mat.color.set("#3a2316");
+    if (mat.name === "Brake") {
+      mat.color.set(PALETTE.teal);
+      mat.roughness = 0.35;
+    }
+    patch(mat, paint);
+  });
+
+  // Sit it on the floor, centred.
+  const box = new Box3().setFromObject(car);
+  const centre = box.getCenter(new Vector3());
+  car.position.set(-centre.x, -box.min.y, -centre.z);
+  scene.add(car);
+  car.updateMatrixWorld(true);
+  box.setFromObject(car);
+  shared.uY.value.set(box.min.y, box.max.y);
+  paintU.uZ.value.set(box.min.z, box.max.z);
+
+  const door = car.getObjectByName("BodyDoorLColor1");
+  const doorRest = door?.quaternion.clone() ?? new Quaternion();
+  const doorAxis = new Vector3(0, 0, 1);
+  const doorTurn = new Quaternion();
+
+  // PPF zone starts just behind the mirrors.
+  const mirror = car.getObjectByName("BodyDoorLMirror");
+  const worldBox = (o?: Object3D | null) => (o ? new Box3().setFromObject(o) : null);
+  const mirrorBox = worldBox(mirror);
+  if (mirrorBox) paintU.uPpfZ.value = mirrorBox.min.z - 0.05;
+
+  const hoodBox = worldBox(car.getObjectByName("BodyHood"));
+  const wheelBox = worldBox(car.getObjectByName("WheelFrontL"));
+  const anchors: Record<string, Vector3> = {
+    hood: hoodBox ? new Vector3(0, hoodBox.max.y - 0.02, hoodBox.getCenter(new Vector3()).z + 0.1) : new Vector3(0, 0.95, 1.5),
+    mirrors: mirrorBox ? mirrorBox.getCenter(new Vector3()).add(new Vector3(0.05, 0.05, 0)) : new Vector3(1.0, 1.0, 0.9),
+    fenders: wheelBox ? new Vector3(wheelBox.max.x - 0.06, wheelBox.max.y + 0.06, wheelBox.getCenter(new Vector3()).z) : new Vector3(1, 0.8, 1.5),
+    bumper: new Vector3(0, 0.42, box.max.z - 0.04),
+  };
+  const sideNormal: Record<string, Vector3> = {
+    hood: new Vector3(0, 1, 0.4).normalize(),
+    mirrors: new Vector3(1, 0.3, 0.3).normalize(),
+    fenders: new Vector3(1, 0.2, 0.2).normalize(),
+    bumper: new Vector3(0, 0.1, 1).normalize(),
+  };
+
+  shadow.bake(scene);
+  let bakedDoor = 0;
+
+  const reel = footageRing(scene, { reduced, rim: PALETTE });
+
+  // ---- sizing
+  let width = 0;
+  let height = 0;
+  const resize = () => {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h || (w === width && Math.abs(h - height) < 2)) return;
+    width = w;
+    height = h;
+    renderer.setSize(w, h, false);
+    composer.setPixelRatio(ratio);
+    composer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.fov = w / h < 0.9 ? FOV.tall : FOV.wide;
+  };
+  resize();
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
+
+  // ---- per frame
+  const tmp = new Vector3();
+  const look = new Vector3();
+  const toCam = new Vector3();
+  let revealStart = -1;
+  let ready = false;
+  let slow = 0;
+  let lastNow = performance.now();
+  let lastKey = "";
+
+  function placeCamera(s: SceneState) {
+    const az = (s.az * Math.PI) / 180;
+    const el = (s.el * Math.PI) / 180;
+    look.set(s.tx, s.ty, s.tz);
+    const tanV = Math.tan((camera.fov * Math.PI) / 360);
+    const tanH = tanV * camera.aspect;
+    const dist = Math.max(s.w / (tanH * Math.max(0.2, 1 - 2 * Math.abs(s.sx))), s.h / (tanV * Math.max(0.2, 1 - 2 * Math.abs(s.sy))));
+    camera.position.set(look.x + Math.sin(az) * Math.cos(el) * dist, look.y + Math.sin(el) * dist, look.z + Math.cos(az) * Math.cos(el) * dist);
+    camera.position.y = Math.max(0.25, camera.position.y);
+    camera.lookAt(look);
+    camera.setViewOffset(width, height, -s.sx * width, s.sy * height, width, height);
+    camera.updateProjectionMatrix();
+    sky.position.copy(camera.position);
+  }
+
+  function frame(s: SceneState) {
+    if (!width) return;
+    const now = performance.now();
+    const dt = now - lastNow;
+    lastNow = now;
+
+    if (!reduced && revealStart < 0) revealStart = now;
+    const reveal = reduced ? 1 : Math.min(1, (now - revealStart) / 2600);
+    shared.uReveal.value = 1 - Math.pow(1 - reveal, 2.2);
+    shadow.setOpacity(0.92 * Math.min(1, Math.max(0, reveal * 1.6 - 0.4)));
+
+    // Under reduced motion only redraw when something actually changed.
+    const key = reduced ? `${s.dim.toFixed(3)}|${s.tint.toFixed(3)}|${s.wrap.toFixed(3)}|${s.gloss.toFixed(3)}|${s.reel.toFixed(3)}|${s.screens.toFixed(3)}|${s.ppf.toFixed(3)}|${s.film.toFixed(3)}|${width}x${height}` : "";
+    if (reduced && key === lastKey && ready) return;
+    lastKey = key;
+
+    placeCamera(s);
+    const t = s.time;
+    shared.uTime.value = t;
+    skyU.uTime.value = floorU.uTime.value = sparkU.uTime.value = t;
+    skyU.uHue.value = floorU.uHue.value = sparkU.uHue.value = s.hue;
+    skyU.uFlare.value = s.flare;
+    sparkU.uAmount.value = s.sparks;
+    sparkU.uStir.value = s.stir;
+    sparkU.uPixel.value = ratio;
+
+    // Wrap: the color before and after the one going on now.
+    const last = WRAP_COLORS.length - 1;
+    const w = Math.min(last, Math.max(0, s.wrap));
+    const i = Math.min(last - 1, Math.floor(w));
+    const a = WRAP_COLORS[Math.max(0, i)];
+    const b = WRAP_COLORS[Math.min(last, i + 1)];
+    paintU.uColA.value.copy(a.color);
+    paintU.uColB.value.copy(b.color);
+    paintU.uFlipA.value.copy(a.flip);
+    paintU.uFlipB.value.copy(b.flip);
+    paintU.uFinA.value.copy(a.finish);
+    paintU.uFinB.value.copy(b.finish);
+    paintU.uWrap.value = Math.min(1, Math.max(0, w - Math.max(0, i)));
+    paintU.uFilm.value = s.film;
+    paintU.uPPF.value = s.ppf;
+    paintU.uGloss.value = s.gloss;
+    paintU.uLiquid.value = 1 - 0.6 * s.gloss;
+
+    const tint = Math.min(1, Math.max(0, s.tint));
+    // Film darkens the glass and also takes the edge off its reflections, so limo reads near-black.
+    glassTinted.opacity = 0.16 + 0.82 * Math.pow(tint, 0.8);
+    glassTinted.envMapIntensity = 0.12 + 1.3 * (1 - tint) * (1 - tint);
+    glassTinted.specularIntensity = 1 - 0.8 * tint;
+    glassTinted.color.setRGB(0.012 * (1 - tint) + 0.002, 0.014 * (1 - tint) + 0.002, 0.018 * (1 - tint) + 0.003);
+
+    if (door) {
+      const a = (-DOOR_OPEN_DEG * Math.PI * Math.min(1, Math.max(0, s.door))) / 180;
+      doorTurn.setFromAxisAngle(doorAxis, a);
+      door.quaternion.copy(doorRest).multiply(doorTurn);
+      if (Math.abs(s.door - bakedDoor) > 0.04 || (s.door < 0.01 && bakedDoor !== 0)) {
+        car.updateMatrixWorld(true);
+        shadow.bake(scene);
+        bakedDoor = s.door < 0.01 ? 0 : s.door;
+      }
+    }
+
+    reel.update(s, t);
+    composer.render();
+
+    if (opts.onLabels) {
+      const out: Record<string, LabelPoint> = {};
+      for (const [name, p] of Object.entries(anchors)) {
+        tmp.copy(p).project(camera);
+        toCam.copy(camera.position).sub(p).normalize();
+        out[name] = { x: ((tmp.x + 1) / 2) * width, y: ((1 - tmp.y) / 2) * height, front: toCam.dot(sideNormal[name]) > 0.05 };
+      }
+      opts.onLabels(out);
+    }
+
+    if (!ready) {
+      ready = true;
+      opts.onReady?.();
+    }
+
+    // If frames run long for a couple of seconds, drop the resolution a step.
+    if (!reduced && dt > 0 && dt < 500) {
+      slow = dt > 34 ? slow + dt : Math.max(0, slow - dt * 0.5);
+      if (slow > 2500 && ratio > 1) {
+        ratio = Math.max(1, ratio - 0.25);
+        renderer.setPixelRatio(ratio);
+        width = 0;
+        resize();
+        slow = 0;
+      }
+    }
+  }
+
+  return {
+    frame,
+    dispose() {
+      reel.dispose();
+      ro.disconnect();
+      composer.dispose();
+      renderer.dispose();
+    },
+  };
+}
+
+export type CinemaScene = Awaited<ReturnType<typeof createScene>>;

@@ -34,7 +34,7 @@ function ServiceBand({
   facts: readonly Fact[];
 }) {
   return (
-    <section id={id} className="band border-t border-line" aria-labelledby={`${id}-title`}>
+    <section id={`${id}-more`} data-scene={`${id}-more`} className="band" aria-labelledby={`${id}-title`}>
       <div className="wrap">
         <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div>
@@ -150,46 +150,58 @@ function CoatingClip() {
   );
 }
 
-export function Services() {
-  const { tint, ppf, wraps } = services;
+export function TintBand() {
+  const { tint } = services;
   return (
-    <>
-      <ServiceBand id={tint.id} title={tint.title} intro={tint.intro} aside={<ShadeGuide />} facts={tint.facts}>
-        <h3 className="mb-3 text-sm text-faint">Two films</h3>
-        <ItemList items={tint.films} />
-        <h3 className="mt-8 mb-3 text-sm text-faint">What we tint</h3>
-        <ul className="flex flex-wrap gap-2">
-          {tint.coverage.map((c) => (
-            <li key={c} className="chip">
-              {c}
-            </li>
-          ))}
-        </ul>
-      </ServiceBand>
+    <ServiceBand id={tint.id} title={tint.title} intro={tint.intro} aside={<ShadeGuide />} facts={tint.facts}>
+      <h3 className="mb-3 text-sm text-faint">Two films</h3>
+      <ItemList items={tint.films} />
+      <h3 className="mt-8 mb-3 text-sm text-faint">What we tint</h3>
+      <ul className="flex flex-wrap gap-2">
+        {tint.coverage.map((c) => (
+          <li key={c} className="chip">
+            {c}
+          </li>
+        ))}
+      </ul>
+    </ServiceBand>
+  );
+}
 
-      <ServiceBand id={ppf.id} title={ppf.title} intro={ppf.intro} aside={<PpfPackages />} facts={ppf.facts}>
-        <h3 className="mb-3 text-sm text-faint">Why it works</h3>
-        <ItemList items={ppf.why} />
-      </ServiceBand>
+export function PpfBand() {
+  const { ppf } = services;
+  return (
+    <ServiceBand id={ppf.id} title={ppf.title} intro={ppf.intro} aside={<PpfPackages />} facts={ppf.facts}>
+      <h3 className="mb-3 text-sm text-faint">Why it works</h3>
+      <ItemList items={ppf.why} />
+    </ServiceBand>
+  );
+}
 
-      <ServiceBand id={wraps.id} title={wraps.title} intro={wraps.intro} aside={<WrapFinishes />} facts={wraps.facts}>
-        <h3 className="mb-3 text-sm text-faint">What we wrap</h3>
-        <ItemList items={wraps.options} />
-      </ServiceBand>
+export function WrapBand() {
+  const { wraps } = services;
+  return (
+    <ServiceBand id={wraps.id} title={wraps.title} intro={wraps.intro} aside={<WrapFinishes />} facts={wraps.facts}>
+      <h3 className="mb-3 text-sm text-faint">What we wrap</h3>
+      <ItemList items={wraps.options} />
+    </ServiceBand>
+  );
+}
 
-      <ServiceBand id={coating.id} title={coating.title} intro={coating.intro} aside={<CoatingClip />} facts={coating.facts}>
-        <h3 className="mb-3 text-sm text-faint">What it does</h3>
-        <ItemList items={coating.does} />
-        <h3 className="mt-8 mb-3 text-sm text-faint">What it won't do</h3>
-        <ul className="grid gap-2">
-          {coating.doesnt.map((d) => (
-            <li key={d} className="flex gap-3 leading-relaxed text-muted">
-              <span className="mt-[0.7em] h-px w-3 flex-none bg-faint" aria-hidden="true" />
-              {d}
-            </li>
-          ))}
-        </ul>
-      </ServiceBand>
-    </>
+export function CoatingBand() {
+  return (
+    <ServiceBand id={coating.id} title={coating.title} intro={coating.intro} aside={<CoatingClip />} facts={coating.facts}>
+      <h3 className="mb-3 text-sm text-faint">What it does</h3>
+      <ItemList items={coating.does} />
+      <h3 className="mt-8 mb-3 text-sm text-faint">What it won't do</h3>
+      <ul className="grid gap-2">
+        {coating.doesnt.map((d) => (
+          <li key={d} className="flex gap-3 leading-relaxed text-muted">
+            <span className="mt-[0.7em] h-px w-3 flex-none bg-faint" aria-hidden="true" />
+            {d}
+          </li>
+        ))}
+      </ul>
+    </ServiceBand>
   );
 }

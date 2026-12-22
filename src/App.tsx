@@ -1,11 +1,13 @@
+import { Cinema } from "@/components/cinema";
+import { CoatingChapter, PpfChapter, ReelChapter, TintChapter, WrapChapter } from "@/components/chapters";
 import { Footer } from "@/components/footer";
+import { Hero } from "@/components/hero";
 import { Faq, Process } from "@/components/info";
 import { Nav } from "@/components/nav";
 import { Quote } from "@/components/quote";
 import { Reviews } from "@/components/reviews";
-import { Services } from "@/components/services";
-import { Stage } from "@/components/stage";
-import { Work } from "@/components/work";
+import { CoatingBand, PpfBand, TintBand, WrapBand } from "@/components/services";
+import { FilmWall } from "@/components/work";
 
 export default function App() {
   return (
@@ -16,11 +18,20 @@ export default function App() {
       >
         Skip to services
       </a>
+      <Cinema />
       <Nav />
-      <main>
-        <Stage />
-        <Services />
-        <Work />
+      <main className="relative z-[1]">
+        <Hero />
+        <TintChapter />
+        <TintBand />
+        <PpfChapter />
+        <PpfBand />
+        <WrapChapter />
+        <WrapBand />
+        <CoatingChapter />
+        <CoatingBand />
+        <ReelChapter />
+        <FilmWall />
         <Reviews />
         <Process />
         <Faq />
