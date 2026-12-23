@@ -1,22 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 
 import { LoopVideo } from "@/components/loop-video";
+import { Words } from "@/components/words";
 import { coating, services, shades } from "@/content";
-
-type Fact = { label: string; value: string };
-
-function Facts({ items }: { items: readonly Fact[] }) {
-  return (
-    <dl className="mt-12 grid gap-px overflow-hidden rounded-[28px] bg-line sm:grid-cols-3">
-      {items.map((f) => (
-        <div key={f.label} className="bg-graphite px-6 py-5">
-          <dt className="text-sm text-faint">{f.label}</dt>
-          <dd className="display mt-1 text-xl font-bold tracking-[-0.01em] md:text-2xl">{f.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 function ServiceBand({
   id,
@@ -24,14 +10,12 @@ function ServiceBand({
   intro,
   aside,
   children,
-  facts,
 }: {
   id: string;
   title: string;
   intro: string;
   aside: ReactNode;
   children: ReactNode;
-  facts: readonly Fact[];
 }) {
   return (
     <section id={`${id}-more`} data-scene={`${id}-more`} className="band" aria-labelledby={`${id}-title`}>
@@ -39,14 +23,17 @@ function ServiceBand({
         <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div>
             <h2 id={`${id}-title`} className="section-title display">
-              {title}
+              <Words text={title} />
             </h2>
-            <p className="mt-5 max-w-[34rem] text-[17px] leading-relaxed text-muted">{intro}</p>
+            <p className="mt-5 max-w-[34rem] text-[17px] leading-relaxed text-muted" data-fly="">
+              {intro}
+            </p>
             <div className="mt-8">{children}</div>
           </div>
-          <div className="min-w-0">{aside}</div>
+          <div className="min-w-0" data-fly="">
+            {aside}
+          </div>
         </div>
-        <Facts items={facts} />
       </div>
     </section>
   );
@@ -56,7 +43,7 @@ function ItemList({ items }: { items: readonly { name: string; note: string }[] 
   return (
     <ul className="divide-y divide-line border-y border-line">
       {items.map((it) => (
-        <li key={it.name} className="grid gap-1 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6">
+        <li key={it.name} className="grid gap-1 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6" data-fly="">
           <span className="font-semibold">{it.name}</span>
           <span className="text-muted">{it.note}</span>
         </li>
@@ -70,7 +57,7 @@ function ShadeGuide() {
   return (
     <div className="panel">
       <h3 className="text-lg font-semibold">Shade guide</h3>
-      <p className="mt-1 text-sm text-faint">Percent of visible light the film lets through. Lower is darker.</p>
+      <p className="mt-1 text-sm text-faint">The number is how much light gets through. Lower is darker.</p>
       <ol className="mt-5 grid gap-4">
         {shades.map((s) => (
           <li key={s.vlt} className="grid grid-cols-[3.25rem_4.5rem_minmax(0,1fr)] items-center gap-4">
@@ -153,13 +140,17 @@ function CoatingClip() {
 export function TintBand() {
   const { tint } = services;
   return (
-    <ServiceBand id={tint.id} title={tint.title} intro={tint.intro} aside={<ShadeGuide />} facts={tint.facts}>
-      <h3 className="mb-3 text-sm text-faint">Two films</h3>
+    <ServiceBand id={tint.id} title={tint.title} intro={tint.intro} aside={<ShadeGuide />}>
+      <h3 className="mb-3 text-sm text-faint" data-fly="">
+        Two films
+      </h3>
       <ItemList items={tint.films} />
-      <h3 className="mt-8 mb-3 text-sm text-faint">What we tint</h3>
+      <h3 className="mt-8 mb-3 text-sm text-faint" data-fly="">
+        What we tint
+      </h3>
       <ul className="flex flex-wrap gap-2">
         {tint.coverage.map((c) => (
-          <li key={c} className="chip">
+          <li key={c} className="chip" data-fly="">
             {c}
           </li>
         ))}
@@ -171,8 +162,10 @@ export function TintBand() {
 export function PpfBand() {
   const { ppf } = services;
   return (
-    <ServiceBand id={ppf.id} title={ppf.title} intro={ppf.intro} aside={<PpfPackages />} facts={ppf.facts}>
-      <h3 className="mb-3 text-sm text-faint">Why it works</h3>
+    <ServiceBand id={ppf.id} title={ppf.title} intro={ppf.intro} aside={<PpfPackages />}>
+      <h3 className="mb-3 text-sm text-faint" data-fly="">
+        Why it works
+      </h3>
       <ItemList items={ppf.why} />
     </ServiceBand>
   );
@@ -181,8 +174,10 @@ export function PpfBand() {
 export function WrapBand() {
   const { wraps } = services;
   return (
-    <ServiceBand id={wraps.id} title={wraps.title} intro={wraps.intro} aside={<WrapFinishes />} facts={wraps.facts}>
-      <h3 className="mb-3 text-sm text-faint">What we wrap</h3>
+    <ServiceBand id={wraps.id} title={wraps.title} intro={wraps.intro} aside={<WrapFinishes />}>
+      <h3 className="mb-3 text-sm text-faint" data-fly="">
+        What we wrap
+      </h3>
       <ItemList items={wraps.options} />
     </ServiceBand>
   );
@@ -190,13 +185,13 @@ export function WrapBand() {
 
 export function CoatingBand() {
   return (
-    <ServiceBand id={coating.id} title={coating.title} intro={coating.intro} aside={<CoatingClip />} facts={coating.facts}>
-      <h3 className="mb-3 text-sm text-faint">What it does</h3>
-      <ItemList items={coating.does} />
-      <h3 className="mt-8 mb-3 text-sm text-faint">What it won't do</h3>
+    <ServiceBand id={coating.id} title={coating.title} intro={coating.intro} aside={<CoatingClip />}>
+      <h3 className="mb-3 text-sm text-faint" data-fly="">
+        {coating.doesntTitle}
+      </h3>
       <ul className="grid gap-2">
         {coating.doesnt.map((d) => (
-          <li key={d} className="flex gap-3 leading-relaxed text-muted">
+          <li key={d} className="flex gap-3 leading-relaxed text-muted" data-fly="">
             <span className="mt-[0.7em] h-px w-3 flex-none bg-faint" aria-hidden="true" />
             {d}
           </li>

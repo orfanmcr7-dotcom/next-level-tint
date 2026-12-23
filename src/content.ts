@@ -51,19 +51,21 @@ export const nav = {
 
 export const hero = {
   words: ["Tint.", "PPF.", "Wraps."],
-  sub: "Ceramic window tint, PPF, vinyl wraps and Ceramic Pro coating in Chantilly, VA, fitted to your car by hand.",
+  sub: "Window tint, PPF, wraps and ceramic coating, done by hand at our shop in Chantilly, VA.",
   primary: { href: "#quote", label: "Get a free quote" },
-  scrollHint: "Scroll, and watch it happen on the car",
+  scrollHint: "Scroll down and we'll show you on the car",
   where: "Chantilly, VA",
+  /** Handwritten aside by the scroll hint. */
+  note: "scroll slow, watch the car",
 };
 
 /** Window film shades, darkest last. VLT = visible light transmission. */
 export const shades = [
-  { vlt: 70, name: "Nearly clear", note: "Heat and UV rejection without a tinted look." },
-  { vlt: 50, name: "Light", note: "A subtle smoke that cuts glare." },
-  { vlt: 35, name: "Medium", note: "Noticeably darker, still easy to see out at night." },
-  { vlt: 20, name: "Dark", note: "Real privacy from outside the car." },
-  { vlt: 5, name: "Limo", note: "Maximum privacy. In Virginia, only behind the driver on SUVs and pickups." },
+  { vlt: 70, name: "Nearly clear", note: "Barely there, but you still get the heat and UV cut." },
+  { vlt: 50, name: "Light", note: "A light smoke that takes the edge off glare." },
+  { vlt: 35, name: "Medium", note: "Darker, and still easy to see out of at night." },
+  { vlt: 20, name: "Dark", note: "Hard to see in from outside." },
+  { vlt: 5, name: "Limo", note: "Limo dark. In Virginia, only behind the driver on SUVs and pickups." },
 ] as const;
 
 /** Every shade in the tint studio, darkest first. */
@@ -82,23 +84,23 @@ export const chapters = {
   tint: {
     id: "tint",
     kicker: "Window tint",
-    title: "Choose how much light gets in",
-    body: "Ceramic film blocks 99% of UV and rejects heat without going mirror-dark. Scroll and the film goes on shade by shade.",
+    title: "How dark do you want to go?",
+    body: "Keep scrolling and the film goes on one shade at a time. Even the light ones block 99% of UV.",
     readoutLabel: "Light through the glass",
   },
   ppf: {
     id: "ppf",
     kicker: "Paint protection film",
-    title: "Clear armor for the front end",
-    body: "Clear urethane over the parts that take the hits from the road. Light swirls in the top coat heal with heat.",
+    title: "Rock chips? Not on your paint.",
+    body: "Clear film on the parts that take the hits. You won't see it, and light swirls in it heal in the sun.",
     note: "Shown: full front",
     labels: { hood: "Hood", mirrors: "Mirrors", fenders: "Fenders", bumper: "Bumper" },
   },
   wraps: {
     id: "wraps",
     kicker: "Vinyl wrap",
-    title: "Any color, no respray",
-    body: "Keep scrolling and the car changes color, one wrap at a time. The factory paint stays protected underneath, and the wrap peels off clean when you're done.",
+    title: "New color, same paint underneath",
+    body: "Watch the car try on a few 3M colors. When you want a change, the wrap peels off and your paint's still there.",
     /**
      * Colors from the 3M 2080 Wrap Film chart the shop sent. Hex values were sampled from
      * the chart image, so they're approximate. `kind` sets how the film catches the light.
@@ -113,13 +115,13 @@ export const chapters = {
       { name: "Flip Psychedelic", finish: "Satin", code: "SP281", hex: "#a9c2d6", flip: "#d68fcf", kind: "flip" },
       { name: "Deep Blue Metallic", finish: "Gloss", code: "G217", hex: "#1d4fc8", kind: "metallic" },
     ],
-    note: "3M 2080 Wrap Film colors. Screens show them approximately, so see the real film in the shop.",
+    note: "3M 2080 colors. Screens only get close, so come see the real film at the shop.",
   },
   coating: {
     id: "coating",
     kicker: "Ceramic coating",
-    title: "A glass-hard layer of gloss",
-    body: "Ceramic Pro bonds to the clear coat and hardens. Deeper gloss, water that beads and runs off, and quicker washes.",
+    title: "Gloss that's easy to keep",
+    body: "Ceramic Pro bonds to your clear coat and hardens. Water beads right off and dirt rinses away easier.",
     meter: "Gloss",
   },
   /** Read out to screen readers in place of the 3D scene. */
@@ -135,8 +137,8 @@ export const studios = {
   tint: {
     id: "tint-studio",
     kicker: "Tint studio",
-    title: "Compare every shade",
-    body: "Pick a window and a shade. The camera moves in to the glass and the film goes on. Turn the car to see it from any side.",
+    title: "Try it on your windows",
+    body: "Tap a window, pick a shade, and we'll zoom right in. Drag the car to look around.",
     windowsLabel: "Select a window",
     windows: [
       { id: "windshield", name: "Front windshield", short: "Windshield", note: "In Virginia the windshield only takes a tinted strip at the top. Clear ceramic film can cover the whole windshield." },
@@ -154,7 +156,7 @@ export const studios = {
     vlt: "VLT",
     vltHelp: "VLT is the share of light that gets through. The lower the number, the darker the film.",
     yours: "Your tint",
-    law: "Virginia sets separate limits for each window, and SUVs and pickups can go darker behind the driver than cars. We'll tell you what's legal on yours before we cut.",
+    law: "Virginia has a limit for each window, and SUVs and pickups can go darker in back than cars. We'll tell you what's legal on yours before we cut.",
     quote: "Get a quote for this",
     noWebgl: "Your browser isn't showing the 3D car, so shades won't show on it. You can still build your tint and ask for a quote.",
   },
@@ -162,7 +164,7 @@ export const studios = {
     id: "ppf-studio",
     kicker: "Build your coverage",
     title: "Pick a part, see it covered",
-    body: "Choose a part and the camera goes straight to it, outlined where the film goes. Drag the car to turn it all the way round.",
+    body: "Tap a part and the camera flies to it. The glowing outline shows where the film goes.",
     partsLabel: "Select a vehicle part",
     parts: [
       { id: "front", name: "Full front package", note: "Front bumper, hood, front fenders, side mirrors and headlights." },
@@ -183,13 +185,13 @@ export const studios = {
     id: "wrap-studio",
     kicker: "Wrap studio",
     title: "Try every 3M color",
-    body: "The full 3M 2080 Wrap Film lineup. Pick a color and it goes straight onto the car; drag to turn it and watch the finish catch the light.",
+    body: "All of 3M's 2080 colors. Tap one and it goes right on the car, then drag to watch the finish catch the light.",
     search: "Search colors",
     searchHint: "Name, finish or code, like Nardo or G12",
     finishLabel: "Finish",
     familyLabel: "Color family",
     saved: "Saved",
-    note: "Screens show wrap colors approximately. See the real film at the shop before you choose.",
+    note: "Screens only get close. Come see the real film at the shop before you pick.",
     quote: "Get a quote for this color",
     noWebgl: "Your browser isn't showing the 3D car, so colors show on the swatch only.",
   },
@@ -201,59 +203,39 @@ export const services = {
   tint: {
     id: "tint",
     title: "Window tint",
-    intro:
-      "Most cars leave the factory with clear front glass and lightly dyed rear glass. Film evens that out, keeps the cabin cooler and blocks the UV that fades leather and dashboards.",
+    intro: "Film keeps the inside cooler, cuts glare and stops the sun from fading your seats and dash. Here's what you're choosing between.",
     films: [
-      {
-        name: "Ceramic",
-        note: "The most heat rejection at any shade, no haze and no interference with phone, GPS or radio signals.",
-      },
-      {
-        name: "Carbon",
-        note: "A deep matte look that won't fade to purple, at a lower price than ceramic.",
-      },
+      { name: "Ceramic", note: "Blocks the most heat at any shade, with no haze and no trouble for your phone or GPS." },
+      { name: "Carbon", note: "The dark matte look for less. It won't fade to purple." },
     ],
-    coverage: ["Side and rear windows", "Windshield sun strip", "Full windshield in clear ceramic", "Sunroof and panoramic roofs"],
-    facts: [
-      { label: "Typical install", value: "2–4 hours" },
-      { label: "UV blocked", value: "99%" },
-      { label: "Warranty", value: "Manufacturer-backed" },
-    ],
-    legal:
-      "Virginia sets separate limits for front side windows, rear windows and the windshield, and SUVs and pickups can go darker behind the driver than cars. We'll tell you exactly what's legal on yours before we cut.",
+    coverage: ["Side and rear windows", "Windshield strip", "Clear ceramic windshield", "Sunroofs"],
+    legal: "Virginia has a limit for each window, and SUVs and pickups can go darker in back than cars. We'll tell you what's legal on yours before we cut anything.",
   },
   ppf: {
     id: "ppf",
     title: "Paint protection film",
-    intro:
-      "PPF is a clear, flexible urethane film that takes rock chips, bug acid and parking-lot scuffs instead of your paint. Gloss film disappears on the car; matte film turns gloss paint satin.",
+    intro: "Clear, tough film that takes the rock chips, bug guts and parking-lot scuffs so your paint doesn't. Once it's on, you'll forget it's there.",
     packages: [
-      { name: "Partial front", covers: "Bumper, headlights, mirrors and the leading edge of the hood and fenders" },
-      { name: "Full front", covers: "Full bumper, hood, fenders, mirrors and headlights" },
-      { name: "Track pack", covers: "Full front plus rocker panels, A-pillars and the roof's leading edge" },
-      { name: "Full body", covers: "Every painted panel on the car" },
+      { name: "Partial front", covers: "Bumper, headlights, mirrors and the front edge of the hood and fenders" },
+      { name: "Full front", covers: "The whole bumper, hood, fenders, mirrors and headlights" },
+      { name: "Track pack", covers: "Full front, plus rockers, A-pillars and the front of the roof" },
+      { name: "Full body", covers: "Every painted panel" },
     ],
     why: [
-      { name: "Takes the hit", note: "Rock chips and road debris dent the film, not the clear coat underneath." },
-      { name: "Heals itself", note: "Light swirls in the top coat level out in the sun or with warm water." },
-      { name: "Stays clear", note: "Modern urethane is UV-stabilized, so it doesn't yellow the way old film did." },
-    ],
-    facts: [
-      { label: "Typical install", value: "1–2 days, full front" },
-      { label: "Finish", value: "Gloss or matte" },
-      { label: "Warranty", value: "Usually 10 years on premium film" },
+      { name: "Takes the hit", note: "Chips land on the film, not your clear coat." },
+      { name: "Heals itself", note: "Light swirls fade out in the sun or with warm water." },
+      { name: "Stays clear", note: "Today's film doesn't yellow like the old stuff." },
     ],
   },
   wraps: {
     id: "wraps",
     title: "Vinyl wraps",
-    intro:
-      "Cast vinyl changes the whole look of a car and comes off when you sell it or want something new. It also shields the paint underneath from sun and light scratches.",
+    intro: "A wrap changes the whole look, then comes off when you're ready for something new. While it's on, it protects the paint underneath.",
     options: [
-      { name: "Full color change", note: "Every painted surface, with door jambs on request" },
-      { name: "Partial", note: "Roof, hood, mirrors or a contrasting accent" },
-      { name: "Chrome delete", note: "Window trim, badges and grilles in gloss or satin black" },
-      { name: "Commercial", note: "Lettering and graphics for work vehicles" },
+      { name: "Full color change", note: "The whole car, door jambs if you want them" },
+      { name: "Partial", note: "Roof, hood, mirrors or an accent" },
+      { name: "Chrome delete", note: "Trim, badges and grilles in black" },
+      { name: "Commercial", note: "Lettering and graphics for work trucks and vans" },
     ],
     finishes: [
       { name: "Gloss", kind: "gloss" },
@@ -261,11 +243,6 @@ export const services = {
       { name: "Matte", kind: "matte" },
       { name: "Metallic", kind: "metallic" },
       { name: "Color-shift", kind: "shift" },
-    ],
-    facts: [
-      { label: "Typical install", value: "3–5 days, full car" },
-      { label: "Lifespan", value: "Typically 5–7 years with care" },
-      { label: "Removal", value: "Clean on factory paint" },
     ],
   },
 };
@@ -277,8 +254,7 @@ export const services = {
 export const coating = {
   id: "coating",
   title: "Ceramic coating",
-  intro:
-    "A liquid nanoceramic layer that bonds to the clear coat and hardens. Paint gets deeper gloss, water beads and sheets off, and dirt has a harder time sticking, so every wash is quicker.",
+  intro: "A hard, slick layer that bonds to your paint. More gloss, water that beads right off, and dirt that doesn't hang on.",
   product: {
     name: "Ceramic Pro",
     note: "9H on the paint, with Top Coat, Glass and Wheel & Caliper from the same range.",
@@ -287,21 +263,11 @@ export const coating = {
     poster: "media/ceramic-pro-kit.jpg",
     label: "Ceramic Pro coatings boxed on a car's hood",
   },
-  does: [
-    { name: "Gloss", note: "A glassy, deeper shine that lasts far longer than wax or sealant." },
-    { name: "Water beading", note: "Rain and wash water bead up and run off, taking light dirt with them." },
-    { name: "Easier washing", note: "Bug splatter, tar and bird droppings release instead of etching in." },
-    { name: "UV and chemicals", note: "A barrier against sun fade, oxidation and harsh cleaners." },
-  ],
+  doesntTitle: "Straight talk: what it won't do",
   doesnt: [
-    "Stop rock chips or door dings. That's what PPF is for.",
-    "Fix swirls or scratches. The paint gets corrected before it's coated.",
-    "Make the car self-cleaning. It still needs a gentle wash.",
-  ],
-  facts: [
-    { label: "Typical turnaround", value: "1–3 days with prep" },
-    { label: "Coating", value: "Ceramic Pro 9H" },
-    { label: "Pairs well with", value: "PPF up front" },
+    "Stop rock chips. That's what PPF is for.",
+    "Hide swirls or scratches. The paint gets corrected first.",
+    "Wash itself. It still needs a gentle wash now and then.",
   ],
 };
 
@@ -312,42 +278,42 @@ export const coating = {
 export const work = {
   id: "work",
   title: "From the shop floor",
-  intro: "Real jobs, filmed in our bays. No stock photos.",
+  intro: "Real jobs from our bays. No stock photos.",
   clips: [
     {
       src: "media/ppf-truck.mp4",
       poster: "media/ppf-truck.jpg",
       tag: "PPF",
       title: "Clear film over factory graphics",
-      body: "PPF going on wet. The slip solution lets the film float into place before it's squeegeed down.",
+      body: "It goes on wet, so the film can float into place before it's squeegeed down.",
     },
     {
       src: "media/satin-hood.mp4",
       poster: "media/satin-hood.jpg",
       tag: "Satin",
       title: "Satin stripe on a gloss-black hood",
-      body: "Satin film turns part of a gloss panel flat, for a two-tone look with no paint involved.",
+      body: "Satin on gloss for a two-tone look, no paint involved.",
     },
     {
       src: "media/stripes-charger.mp4",
       poster: "media/stripes-charger.jpg",
       tag: "Stripes",
       title: "White stripes on a blue Charger",
-      body: "Dual stripes run over the hood, through the grille and down the bumper.",
+      body: "Over the hood, through the grille and down the bumper.",
     },
     {
       src: "media/white-stripes.mp4",
       poster: "media/white-stripes.jpg",
       tag: "Stripes",
       title: "White stripe film going on a blue hood",
-      body: "The film is lifted and laid again until it sits straight, with green tape running down the middle as the guide.",
+      body: "Laid, lifted and laid again until it's dead straight.",
     },
     {
       src: "media/satin-stripes.mp4",
       poster: "media/satin-stripes.jpg",
       tag: "Satin",
       title: "Satin stripes on gloss black, in slow motion",
-      body: "Satin film against gloss paint, with a line of green tape along the edge of the stripe.",
+      body: "Satin against gloss black, slowed right down.",
     },
   ],
   wall: {
@@ -371,7 +337,7 @@ export const work = {
  * so the car and the job stand in for it. Add more here as { quote, stars, source }.
  */
 export const reviews = {
-  title: "What our clients say",
+  title: "Don't just take our word for it",
   items: [
     {
       quote: "Had my 2021 Ford Mustang tinted at Next Level Tint and I am completely blown away by the results!",
@@ -382,30 +348,12 @@ export const reviews = {
 };
 
 export const process = {
-  title: "How a job goes",
+  title: "How it works",
   steps: [
-    {
-      title: "Get a quote",
-      body: "Send your year, make and model and what you want done. We reply with film options and a price.",
-    },
-    {
-      title: "Book a drop-off",
-      body: "Tint is usually same-day. PPF and wraps need the car for a day or more, depending on coverage.",
-    },
-    {
-      title: "Install",
-      body: "The car is washed and decontaminated, the film is cut to your car's pattern, and every edge is finished clean.",
-    },
-    {
-      title: "Inspect together",
-      body: "We look over every panel and edge with you under good light, then go through aftercare before you drive off.",
-    },
-  ],
-  aftercare: [
-    { title: "Window tint", body: "Keep the windows up for 3–5 days. A little haze or small water pockets are normal while it cures." },
-    { title: "PPF", body: "Wait a few days before the first wash, and keep pressure-washer tips away from the film's edges." },
-    { title: "Wraps", body: "Hand wash only for the first week. No abrasive polish or wax on satin and matte finishes." },
-    { title: "Ceramic coating", body: "Keep it dry for the first day and skip washing for about a week while the coating cures." },
+    { title: "Tell us about your car", body: "Text us or fill in the form with the year, make and model. We'll come back with options and a price." },
+    { title: "Drop it off", body: "Tint is usually done the same day. PPF and wraps take a day or more." },
+    { title: "We get to work", body: "We clean the car, cut the film to fit and finish every edge by hand." },
+    { title: "Look it over with us", body: "We walk around it together in good light before you drive off." },
   ],
 };
 
@@ -413,39 +361,34 @@ export const faq = {
   title: "Questions we get every week",
   items: [
     {
-      q: "Is ceramic tint worth it over carbon?",
-      a: "Ceramic rejects more infrared heat at the same shade, so a lighter shade can still feel cooler inside. Carbon gives you the dark, matte look for less money. If heat is the main reason you're tinting, ceramic is the one to get.",
+      q: "How dark can I legally go?",
+      a: "It depends on the window and the vehicle. Front sides are the strictest, SUVs and pickups can go darker in back, and the windshield only gets a strip up top. We check your car before we cut.",
     },
     {
-      q: "How dark can I legally go?",
-      a: "In Virginia it depends on the window and the vehicle. Front side windows have the strictest limit, SUVs and pickups can go darker behind the driver than sedans and coupes, and the windshield only takes a strip at the top. We check the rules for your car before we cut.",
+      q: "Ceramic or carbon tint?",
+      a: "Ceramic keeps out more heat, so even a lighter shade feels cooler. Carbon gets you the dark look for less. If heat's your main reason, go ceramic.",
     },
     {
       q: "When can I roll my windows down?",
-      a: "Give it 3–5 days, longer in cold or damp weather, so the adhesive can set. Haze or small bubbles in the first days are moisture drying out and clear on their own.",
+      a: "Give it 3 to 5 days, a bit longer when it's cold or damp. A little haze early on is just moisture drying out.",
     },
     {
-      q: "Will PPF turn yellow?",
-      a: "Modern urethane films are UV-stabilized, and premium films are usually warrantied against yellowing, cracking and peeling for 10 years. Older or bargain films are the ones that yellow.",
+      q: "Will a wrap hurt my paint?",
+      a: "Not factory paint. Repainted or chipped spots can lift when it comes off, so we look the paint over first and tell you.",
     },
     {
-      q: "Will a wrap damage my paint?",
-      a: "Quality cast vinyl comes off factory paint cleanly. Repainted panels or areas with chips can lift when vinyl is removed, so we inspect the paint first and tell you about any risk.",
-    },
-    {
-      q: "Ceramic coating or PPF?",
-      a: "They do different jobs. PPF is a physical layer that takes rock chips; a coating is a hard, slick layer that keeps paint glossy and easy to clean. Many owners do both: PPF on the front, coating over the whole car, film included.",
-    },
-    {
-      q: "Can I put PPF and a wrap on the same car?",
-      a: "Yes. The usual order is the wrap first for the color, then PPF over high-impact areas like the bumper and hood. We'll plan the layers together.",
+      q: "Coating or PPF?",
+      a: "They do different jobs. PPF takes the rock chips; a coating keeps things glossy and easy to clean. Plenty of people do both: PPF up front, coating over everything.",
     },
   ],
+  note: "Didn't see yours? Just text us.",
 };
 
 export const quote = {
   title: "Get a free quote",
-  intro: "Revamp your ride and hit the streets in style. Tell us about the car and what you'd like done, and we'll reply with options and a price.",
+  intro: "Revamp your ride and hit the streets in style. Tell us about your car and what you're after, and we'll get back to you with options and a price.",
+  /** Handwritten aside next to the form. */
+  note: "or just text us",
   services: ["Window tint", "Paint protection film", "Vinyl wrap", "Ceramic coating", "Not sure yet"],
   shadeOptions: ["Not sure", "70%", "50%", "35%", "20%", "5%"],
   submit: "Send my request",

@@ -1,3 +1,4 @@
+import { Words } from "@/components/words";
 import { reviews } from "@/content";
 
 function Stars({ count }: { count: number }) {
@@ -17,12 +18,12 @@ export function Reviews() {
     <section id="reviews" data-scene="reviews" className="band border-t border-line" aria-labelledby="reviews-title">
       <div className="wrap grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <h2 id="reviews-title" className="section-title display">
-          {reviews.title}
+          <Words text={reviews.title} />
         </h2>
         <ul className="grid gap-10">
           {reviews.items.map((r) => (
             <li key={r.quote}>
-              <figure className="m-0">
+              <figure className="m-0" data-fly="">
                 <Stars count={r.stars} />
                 <blockquote className="review-quote mt-5">“{r.quote}”</blockquote>
                 <figcaption className="mt-5 text-muted">{r.source}</figcaption>

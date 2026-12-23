@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/archivo/wdth.css";
 @import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/caveat";
 
 @theme static {
   --color-ink: #07090c;
@@ -14,6 +15,7 @@
   --color-orchid: #c860b8;
   --font-sans: "Archivo Variable", "Archivo", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --font-hand: "Caveat Variable", "Caveat", "Segoe Print", cursive;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -239,11 +241,10 @@
   }
   .hero-word {
     display: block;
-    overflow: hidden;
     padding-bottom: 0.05em;
   }
   .hero-word-in {
-    display: block;
+    display: inline-block;
   }
   .hero-word:nth-child(2) .hero-word-in {
     background: linear-gradient(90deg, #f3c08e, #c28452 60%, #8d5a33);
@@ -1601,3 +1602,94 @@
     fill: #1a2129;
   }
 }
+
+/*
+ * Scroll-in motion (src/lib/fly.ts). Blocks swing in from the side they sit on, hinged on
+ * that edge, from a little way back, and settle with a small spring. Heading words flip in
+ * one by one the same way. --side is -1 (from the left) or 1 (from the right).
+ */
+@layer components {
+  :root {
+    --fly-x: 110px;
+  }
+  @media (max-width: 767px) {
+    :root {
+      --fly-x: 44px;
+    }
+  }
+  .js [data-fly] {
+    transform-origin: calc(50% + var(--side, -1) * 50%) 50%;
+    transition:
+      opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 1.1s cubic-bezier(0.34, 1.45, 0.64, 1);
+    transition-delay: calc(var(--i, 0) * 90ms);
+  }
+  .js [data-fly]:not([data-in]) {
+    opacity: 0;
+    transform: perspective(1100px) translate3d(calc(var(--side, -1) * var(--fly-x)), 14px, -170px) rotateY(calc(var(--side, -1) * -34deg));
+  }
+  [data-words] .w {
+    display: inline-block;
+  }
+  .js [data-words] .w {
+    transform-origin: calc(50% + var(--side, -1) * 50%) 60%;
+    transition:
+      opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition-delay: calc(var(--i, 0) * 90ms + var(--wi, 0) * 65ms);
+  }
+  .js [data-words]:not([data-in]) .w {
+    opacity: 0;
+    transform: perspective(800px) translate3d(calc(var(--side, -1) * 0.8em), 0.2em, -1.8em) rotateY(calc(var(--side, -1) * -82deg)) rotateX(16deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .js [data-fly],
+    .js [data-words] .w {
+      transition: none;
+    }
+    .js [data-fly]:not([data-in]),
+    .js [data-words]:not([data-in]) .w {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* A note in the shop's own hand. */
+  .note-hand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    font-family: var(--font-hand);
+    font-size: clamp(22px, 2.1vw, 27px);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0;
+    color: var(--color-accent);
+    transform: rotate(-3deg);
+  }
+  .note-hand svg {
+    flex: none;
+    width: 1.5em;
+    height: 1.1em;
+  }
+  .hero-note {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    white-space: nowrap;
+  }
+  .hero-note svg {
+    transform: rotate(70deg) scaleX(-1);
+  }
+  @media (max-width: 767px) {
+    .hero-note {
+      display: none;
+    }
+  }
+  .note-hand a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+}
+

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
+import { HandArrow } from "@/components/info";
+import { Words } from "@/components/words";
 import { business, quote } from "@/content";
 
 type Status = "idle" | "sending" | "sent" | "ready";
@@ -61,9 +63,11 @@ export function Quote() {
       <div className="wrap grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <div>
           <h2 id="quote-title" className="section-title display">
-            {quote.title}
+            <Words text={quote.title} />
           </h2>
-          <p className="mt-5 max-w-[34rem] text-[17px] leading-relaxed text-muted">{quote.intro}</p>
+          <p className="mt-5 max-w-[34rem] text-[17px] leading-relaxed text-muted" data-fly="">
+            {quote.intro}
+          </p>
 
           {status === "sent" ? (
             <div className="panel mt-8" role="status">
@@ -71,7 +75,7 @@ export function Quote() {
               <p className="mt-2 text-muted">We'll reply with options and a price. For anything urgent, call {business.phone}.</p>
             </div>
           ) : (
-            <form className="quote-form mt-8 grid gap-5 sm:grid-cols-2" onSubmit={onSubmit}>
+            <form className="quote-form mt-8 grid gap-5 sm:grid-cols-2" onSubmit={onSubmit} data-fly="">
               <label className="field">
                 <span>Name</span>
                 <input id="q-name" name="name" autoComplete="name" required />
@@ -142,47 +146,53 @@ export function Quote() {
           )}
         </div>
 
-        <aside className="panel self-start" aria-label="Contact">
-          <h3 className="text-sm text-faint">Call or text</h3>
-          <a href={business.phoneHref} className="display mt-1 block text-3xl font-bold tracking-[-0.02em] tabular-nums">
-            {business.phone}
-          </a>
-          <a href={business.smsHref} className="mt-1 inline-block text-muted underline decoration-line underline-offset-4 hover:text-fog">
-            Send a text
-          </a>
-          {business.email && (
-            <a href={`mailto:${business.email}`} className="mt-1 block text-muted hover:text-fog">
-              {business.email}
+        <div className="self-start" data-fly="">
+          <p className="note-hand mb-4 ml-2">
+            <span>{quote.note}</span>
+            <HandArrow />
+          </p>
+          <aside className="panel" aria-label="Contact">
+            <h3 className="text-sm text-faint">Call or text</h3>
+            <a href={business.phoneHref} className="display mt-1 block text-3xl font-bold tracking-[-0.02em] tabular-nums">
+              {business.phone}
             </a>
-          )}
-
-          <h3 className="mt-8 text-sm text-faint">Shop</h3>
-          <address className="mt-1 not-italic leading-relaxed">
-            {business.address.map((l) => (
-              <span key={l} className="block">
-                {l}
-              </span>
-            ))}
-          </address>
-          <a href={business.mapsHref} className="mt-1 inline-block text-muted underline decoration-line underline-offset-4 hover:text-fog">
-            Get directions
-          </a>
-
-          <h3 className="mt-8 text-sm text-faint">Hours</h3>
-          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
-            {business.hours.map(([d, h]) => (
-              <div key={d} className="contents">
-                <dt className="text-muted">{d}</dt>
-                <dd className="tabular-nums">{h}</dd>
-              </div>
-            ))}
-          </dl>
-          {business.instagram && (
-            <a href={business.instagram} className="mt-8 inline-block text-muted hover:text-fog">
-              Instagram
+            <a href={business.smsHref} className="mt-1 inline-block text-muted underline decoration-line underline-offset-4 hover:text-fog">
+              Send a text
             </a>
-          )}
-        </aside>
+            {business.email && (
+              <a href={`mailto:${business.email}`} className="mt-1 block text-muted hover:text-fog">
+                {business.email}
+              </a>
+            )}
+
+            <h3 className="mt-8 text-sm text-faint">Shop</h3>
+            <address className="mt-1 not-italic leading-relaxed">
+              {business.address.map((l) => (
+                <span key={l} className="block">
+                  {l}
+                </span>
+              ))}
+            </address>
+            <a href={business.mapsHref} className="mt-1 inline-block text-muted underline decoration-line underline-offset-4 hover:text-fog">
+              Get directions
+            </a>
+
+            <h3 className="mt-8 text-sm text-faint">Hours</h3>
+            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+              {business.hours.map(([d, h]) => (
+                <div key={d} className="contents">
+                  <dt className="text-muted">{d}</dt>
+                  <dd className="tabular-nums">{h}</dd>
+                </div>
+              ))}
+            </dl>
+            {business.instagram && (
+              <a href={business.instagram} className="mt-8 inline-block text-muted hover:text-fog">
+                Instagram
+              </a>
+            )}
+          </aside>
+        </div>
       </div>
     </section>
   );

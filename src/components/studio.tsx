@@ -1,5 +1,6 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
+import { Words } from "@/components/words";
 import { studios, tintShades } from "@/content";
 import { getDirector } from "@/three/director";
 import {
@@ -63,13 +64,13 @@ function Studio({
   return (
     <section ref={section} id={id} data-studio={mode} className={`studio ${className}`} aria-labelledby={`${id}-title`}>
       <div ref={pin} className="studio-pin">
-        <div className="studio-panel">
+        <div className="studio-panel" data-fly="">
           <p className="chapter-kicker">
             <span>{String(index).padStart(2, "0")}</span>
             <span>{kicker}</span>
           </p>
           <h2 id={`${id}-title`} className="studio-title display">
-            {title}
+            <Words text={title} />
           </h2>
           <p className="studio-body">{body}</p>
           {children}

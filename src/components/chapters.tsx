@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { LoopVideo } from "@/components/loop-video";
+import { Words } from "@/components/words";
 import { chapters, shades, work } from "@/content";
 import { getDirector, type SceneState } from "@/three/director";
 import { vltFor } from "@/three/poses";
@@ -55,15 +56,17 @@ function Chapter({
     <section ref={ref} id={id} data-scene={id} data-chapter className="chapter" style={{ height: `${screens * 100}svh` }} aria-labelledby={`${id}-chapter`}>
       <div className="chapter-pin">
         <div ref={copy} className="chapter-copy">
-          <p className="chapter-kicker">
+          <p className="chapter-kicker" data-fly="">
             <span>{String(index).padStart(2, "0")}</span>
             <span>{kicker}</span>
           </p>
           <h2 id={`${id}-chapter`} className="chapter-title display">
-            {title}
+            <Words text={title} />
           </h2>
-          <p className="mt-4 max-w-[30rem] text-[15px] leading-relaxed text-muted md:text-[17px]">{body}</p>
-          {children}
+          <p className="mt-4 max-w-[30rem] text-[15px] leading-relaxed text-muted md:text-[17px]" data-fly="">
+            {body}
+          </p>
+          {children && <div data-fly="">{children}</div>}
         </div>
       </div>
     </section>
@@ -310,12 +313,14 @@ function FlatReel() {
     <section id={work.id} data-scene="work" className="band border-t border-line bg-ink/90" aria-labelledby="work-title">
       <div className="wrap">
         <h2 id="work-title" className="section-title display">
-          {work.title}
+          <Words text={work.title} />
         </h2>
-        <p className="mt-5 max-w-[34rem] text-[17px] leading-relaxed text-muted">{work.intro}</p>
+        <p className="mt-5 max-w-[34rem] text-[17px] leading-relaxed text-muted" data-fly="">
+          {work.intro}
+        </p>
         <ul className="reel mt-10" aria-label="Shop footage">
           {work.clips.map((c) => (
-            <li key={c.src}>
+            <li key={c.src} data-fly="">
               <figure className="m-0">
                 <div className="clip">
                   <LoopVideo src={c.src} poster={c.poster} width={720} height={900} label={c.title} />

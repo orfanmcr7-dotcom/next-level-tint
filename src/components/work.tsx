@@ -1,4 +1,5 @@
 import { LoopVideo } from "@/components/loop-video";
+import { Words } from "@/components/words";
 import { work } from "@/content";
 
 /** The film wall. The job clips themselves play in the 3D reel (see ReelChapter). */
@@ -18,12 +19,14 @@ export function FilmWall() {
         />
         <div className="wrap relative w-full">
           <h2 id="wall-title" className="section-title display">
-            {wall.title}
+            <Words text={wall.title} />
           </h2>
-          <p className="mt-3 text-[17px] text-muted">{wall.body}</p>
+          <p className="mt-3 text-[17px] text-muted" data-fly="">
+            {wall.body}
+          </p>
           <ul className="wall-brands mt-8">
             {wall.brands.map((b) => (
-              <li key={b.name}>
+              <li key={b.name} data-fly="">
                 <span className="display block text-xl font-bold tracking-[-0.01em] md:text-2xl">{b.name}</span>
                 <span className="mt-1 block text-sm text-muted">{b.note}</span>
               </li>

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
 import { business, footer } from "./content";
+import { watchFly } from "./lib/fly";
 
 document.documentElement.classList.add("js");
 
@@ -35,3 +36,6 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+// Text and panels swing in from the side as they scroll into view.
+watchFly();

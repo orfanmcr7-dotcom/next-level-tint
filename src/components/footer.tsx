@@ -33,11 +33,11 @@ export function Footer() {
     <footer className="band relative z-[1] border-t border-line bg-ink pb-10">
       <div className="wrap">
         <div className="grid gap-10 md:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))]">
-          <div>
+          <div data-fly="">
             <Logo />
             <p className="mt-4 max-w-[22rem] text-muted">{footer.tagline}</p>
           </div>
-          <nav aria-label="Footer">
+          <nav aria-label="Footer" data-fly="">
             <ul className="grid gap-2 text-muted">
               {[...nav.links, nav.cta].map((l) => (
                 <li key={l.href}>
@@ -48,7 +48,7 @@ export function Footer() {
               ))}
             </ul>
           </nav>
-          <div className="text-muted">
+          <div className="text-muted" data-fly="">
             <a href={business.phoneHref} className="block text-fog tabular-nums">
               {business.phone}
             </a>
@@ -59,7 +59,9 @@ export function Footer() {
             ))}
           </div>
         </div>
-        <Wordmark />
+        <div data-fly="">
+          <Wordmark />
+        </div>
         <p className="mt-6 text-sm text-faint">
           © {YEAR} {business.legalName}
         </p>
