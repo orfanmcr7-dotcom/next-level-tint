@@ -67,18 +67,18 @@ export function Footer() {
         </p>
         <p className="mt-2 max-w-[48rem] text-xs leading-relaxed text-faint">
           3D car: based on{" "}
-          <a className="underline hover:text-fog" href="https://sketchfab.com/3d-models/suv-car-a8cb5f05f13341af8b1cfc0958f88260">
-            “Suv Car”
+          <a className="underline hover:text-fog" href="https://sketchfab.com/3d-models/land-rover-range-rover-sport-2023-640826210d2a4be9ae6e638fec1e84fa">
+            “Land Rover Range Rover Sport - 2023”
           </a>{" "}
           by{" "}
-          <a className="underline hover:text-fog" href="https://sketchfab.com/futurealiti">
-            Futurealiti
+          <a className="underline hover:text-fog" href="https://sketchfab.com/unninterativa">
+            Unn Interativa
           </a>
           , licensed under{" "}
           <a className="underline hover:text-fog" href="https://creativecommons.org/licenses/by/4.0/">
             CC BY 4.0
           </a>{" "}
-          and modified (opening door, window groups, plates, recolored). Wrap colors are approximations of 3M 2080 Wrap Film; 3M is a trademark of 3M Company.
+          and modified (opening door, window groups, plates, recolored, resized, slimmed). Land Rover and Range Rover are trademarks of Jaguar Land Rover Limited. Wrap colors are approximations of 3M 2080 Wrap Film; 3M is a trademark of 3M Company.
         </p>
       </div>
     </footer>

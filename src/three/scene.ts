@@ -610,7 +610,7 @@ export async function createScene(opts: SceneOptions) {
     hood: hoodBox ? new Vector3(0, hoodBox.max.y - 0.02, hoodBox.getCenter(new Vector3()).z + 0.1) : new Vector3(0, 0.95, 1.5),
     mirrors: mirrorBox ? mirrorBox.getCenter(new Vector3()).add(new Vector3(0.05, 0.05, 0)) : new Vector3(1.0, 1.0, 0.9),
     fenders: wheelBox ? new Vector3(wheelBox.max.x - 0.06, wheelBox.max.y + 0.06, wheelBox.getCenter(new Vector3()).z) : new Vector3(1, 0.8, 1.5),
-    bumper: new Vector3(0, 0.42, box.max.z - 0.04),
+    bumper: new Vector3(0.42, 0.62, box.max.z - 0.1),
   };
   const sideNormal: Record<string, Vector3> = {
     hood: new Vector3(0, 1, 0.4).normalize(),

@@ -126,7 +126,7 @@ export const chapters = {
   },
   /** Read out to screen readers in place of the 3D scene. */
   sceneLabel:
-    "A 3D SUV on a turntable, wrapped in forge sparks and molten light. As you scroll, the camera circles the car: the driver's door opens and the windows darken shade by shade, clear film sweeps over the front end, a wrap turns the paint from bronze to deep sapphire, and a ceramic coating pours over it from the roof down.",
+    "A 3D Range Rover Sport on a turntable, wrapped in forge sparks and molten light. As you scroll, the camera circles the car: the driver's door opens and the windows darken shade by shade, clear film sweeps over the front end, a wrap turns the paint from bronze to deep sapphire, and a ceramic coating pours over it from the roof down.",
 };
 
 /**

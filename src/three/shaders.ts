@@ -186,24 +186,25 @@ float nlBand(float v, float a, float b, float s) {
   return smoothstep(a - s, a + s, v) * (1.0 - smoothstep(b - s, b + s, v));
 }
 /**
- * Where each PPF part is on this SUV, in metres as the scene places it (x across, y up,
- * z along, the nose at +z): bumper face ahead of z 1.9 and below the headlights (y 0.72),
- * hood top ahead of the windshield, both doors between z -1.27 and 0.9 above the lower
- * door edge (y 0.46), rear bumper behind z -1.95 and below the tailgate (y 0.62).
+ * Where each PPF part is on the Range Rover, in metres as the scene places it (x across, y up,
+ * z along, the nose at +z): bumper ahead of the front wheel arch (z 1.78) and below the
+ * headlights (y 0.81), the clamshell hood above y 0.91, both doors between z -1.25 and 0.81
+ * from the lower door panels (y 0.38) up to the glass, rear bumper behind z -1.9 and below
+ * the tailgate (y 0.71).
  */
 vec2 nlParts(vec3 p, vec3 n) {
   float lamp = step(2.5, uKind) * step(uKind, 3.5);
   float mirrors = step(3.5, uKind);
   float body = step(0.5, uKind) * (1.0 - lamp) * (1.0 - mirrors);
   float ax = abs(p.x);
-  float bumper = body * smoothstep(1.86, 1.95, p.z) * (1.0 - smoothstep(0.69, 0.74, p.y));
-  float hood = body * nlBand(p.z, 1.0, 2.25, 0.02) * (1.0 - smoothstep(0.79, 0.83, ax)) * smoothstep(0.25, 0.55, n.y) * smoothstep(0.78, 0.82, p.y);
-  float fenders = body * nlBand(p.z, 0.76, 1.95, 0.02) * smoothstep(0.62, 0.7, ax) * nlBand(p.y, 0.28, 1.07, 0.02) * (1.0 - bumper) * (1.0 - hood);
-  float doors = body * nlBand(p.z, -1.27, 0.9, 0.015) * smoothstep(0.72, 0.77, ax) * nlBand(p.y, 0.46, 1.1, 0.015);
-  float rockers = body * nlBand(p.z, -1.27, 0.9, 0.02) * smoothstep(0.72, 0.77, ax) * (1.0 - smoothstep(0.44, 0.48, p.y));
-  float rear = body * (1.0 - smoothstep(-1.95, -1.88, p.z)) * (1.0 - smoothstep(0.6, 0.65, p.y));
+  float bumper = body * smoothstep(1.75, 1.8, p.z) * (1.0 - smoothstep(0.79, 0.83, p.y));
+  float hood = body * nlBand(p.z, 0.78, 2.25, 0.02) * (1.0 - smoothstep(0.82, 0.86, ax)) * smoothstep(0.25, 0.55, n.y) * smoothstep(0.88, 0.92, p.y);
+  float fenders = body * nlBand(p.z, 0.82, 1.9, 0.02) * smoothstep(0.64, 0.72, ax) * nlBand(p.y, 0.3, 1.0, 0.02) * (1.0 - bumper) * (1.0 - hood);
+  float doors = body * nlBand(p.z, -1.25, 0.8, 0.015) * smoothstep(0.66, 0.7, ax) * nlBand(p.y, 0.39, 1.15, 0.015);
+  float rockers = body * nlBand(p.z, -1.25, 0.8, 0.02) * smoothstep(0.66, 0.7, ax) * (1.0 - smoothstep(0.37, 0.41, p.y));
+  float rear = body * (1.0 - smoothstep(-1.9, -1.84, p.z)) * (1.0 - smoothstep(0.69, 0.74, p.y));
   // The lamps are thin strips, so the paint just round them lights up with them.
-  float lampArea = body * nlBand(ax, 0.3, 0.82, 0.02) * nlBand(p.y, 0.68, 0.9, 0.015) * smoothstep(1.5, 1.58, p.z);
+  float lampArea = body * nlBand(ax, 0.36, 0.82, 0.02) * nlBand(p.y, 0.79, 0.97, 0.015) * smoothstep(1.56, 1.62, p.z);
   float m = max(max(bumper * uPartA.x, hood * uPartA.y), max(fenders * uPartA.z, lampArea * uPartB.x));
   m = max(m, max(doors * uPartB.y, max(rockers * uPartB.z, rear * uPartB.w)));
   m = max(m, body * uPartC.x);
@@ -243,8 +244,8 @@ if (uPartC.y > 0.001 && uKind > 0.5) {
 // glass and each darker film hides more of them.
 if (uCabin > 0.001 && uKind < 0.5) {
   vec3 nlCW = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);
-  float nlIn = (1.0 - smoothstep(0.68, 0.76, abs(vNlPos.x))) * nlBand(vNlPos.y, 0.35, 1.42, 0.06) * nlBand(vNlPos.z, -1.85, 1.05, 0.08);
-  vec3 nlL = normalize(vec3(0.0, 1.38, -0.3) - vNlPos);
+  float nlIn = (1.0 - smoothstep(0.66, 0.74, abs(vNlPos.x))) * nlBand(vNlPos.y, 0.33, 1.5, 0.06) * nlBand(vNlPos.z, -1.95, 0.95, 0.08);
+  vec3 nlL = normalize(vec3(0.0, 1.45, -0.4) - vNlPos);
   float nlLit = 0.25 + 0.75 * max(dot(nlCW, nlL), 0.0);
   // Soft cap, so chrome handles and pale trim glow like the seats rather than blowing out.
   vec3 nlLift = diffuseColor.rgb * 3.4;

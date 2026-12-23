@@ -98,8 +98,8 @@ export const KEYS: Key[] = [
   // shade by shade, and pulls out at limo to show the whole car blacked out.
   { at: "tint", f: 0, pose: { az: 76, el: 4, w: 2.6, h: 1.2, ty: 0.7, tz: -0.05, sx: 0.2, sy: 0, flare: 0.6 }, phone: { sx: 0, sy: 0.2, w: 2.2 } },
   { at: "tint", f: 0.1, pose: { az: 84, w: 2.4, door: 1, tint: 0 }, phone: { w: 2.05 } },
-  { at: "tint", f: 0.2, pose: { az: 82, w: 1.55, h: 0.72, tx: 0.55, ty: 1.0, tz: -0.05, door: 0 }, phone: { w: 1.35 } },
-  { at: "tint", f: 0.27, pose: { az: 78, el: 5, w: 0.66, h: 0.3, tx: 0.78, ty: 1.14, tz: 0.18, sx: 0.24, glass: 1 }, phone: { w: 0.8, sx: 0 } },
+  { at: "tint", f: 0.2, pose: { az: 82, w: 1.55, h: 0.72, tx: 0.55, ty: 1.1, tz: -0.05, door: 0 }, phone: { w: 1.35 } },
+  { at: "tint", f: 0.27, pose: { az: 78, el: 5, w: 0.66, h: 0.3, tx: 0.78, ty: 1.26, tz: 0.18, sx: 0.24, glass: 1 }, phone: { w: 0.8, sx: 0 } },
   { at: "tint", f: 0.33, pose: { tint: T(70), az: 80 } },
   { at: "tint", f: 0.4, pose: { tint: T(70), tz: 0.0 } },
   { at: "tint", f: 0.47, pose: { tint: T(50), az: 84 } },

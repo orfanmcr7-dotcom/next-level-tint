@@ -20,15 +20,15 @@ export const REGIONS = 9;
 
 export const PARTS = {
   front: { regions: [0, 1, 2, 3, 4], view: { az: 30, el: 15, w: 1.75, h: 0.95, tx: 0.1, ty: 0.78, tz: 1.3 } },
-  bumper: { regions: [0], view: { az: 12, el: 7, w: 1.15, h: 0.55, tx: 0, ty: 0.55, tz: 2.0 } },
-  hood: { regions: [1], view: { az: 18, el: 33, w: 1.1, h: 0.6, tx: 0, ty: 0.98, tz: 1.55 } },
-  fenders: { regions: [2], view: { az: 58, el: 9, w: 1.1, h: 0.6, tx: 0.82, ty: 0.7, tz: 1.3 } },
-  mirrors: { regions: [3], view: { az: 52, el: 13, w: 0.45, h: 0.27, tx: 0.95, ty: 1.08, tz: 0.65 } },
-  headlights: { regions: [4], view: { az: 26, el: 9, w: 0.6, h: 0.33, tx: 0.58, ty: 0.8, tz: 1.95 } },
-  doors: { regions: [5], view: { az: 88, el: 8, w: 1.45, h: 0.7, tx: 0.88, ty: 0.75, tz: -0.2 } },
-  rockers: { regions: [6], view: { az: 96, el: 3, w: 1.55, h: 0.5, tx: 0.88, ty: 0.42, tz: -0.2 } },
-  rear: { regions: [7], view: { az: 164, el: 9, w: 1.15, h: 0.6, tx: 0, ty: 0.6, tz: -2.0 } },
-  full: { regions: [8], view: { az: 40, el: 13, w: 2.75, h: 1.25, tx: 0, ty: 0.7, tz: 0.05 } },
+  bumper: { regions: [0], view: { az: 12, el: 7, w: 1.15, h: 0.55, tx: 0, ty: 0.6, tz: 2.0 } },
+  hood: { regions: [1], view: { az: 18, el: 33, w: 1.1, h: 0.6, tx: 0, ty: 1.08, tz: 1.45 } },
+  fenders: { regions: [2], view: { az: 58, el: 9, w: 1.1, h: 0.6, tx: 0.84, ty: 0.74, tz: 1.3 } },
+  mirrors: { regions: [3], view: { az: 52, el: 13, w: 0.45, h: 0.27, tx: 0.9, ty: 1.18, tz: 0.44 } },
+  headlights: { regions: [4], view: { az: 26, el: 9, w: 0.6, h: 0.33, tx: 0.6, ty: 0.88, tz: 1.92 } },
+  doors: { regions: [5], view: { az: 88, el: 8, w: 1.45, h: 0.7, tx: 0.88, ty: 0.77, tz: -0.22 } },
+  rockers: { regions: [6], view: { az: 96, el: 3, w: 1.55, h: 0.5, tx: 0.88, ty: 0.36, tz: -0.22 } },
+  rear: { regions: [7], view: { az: 164, el: 9, w: 1.15, h: 0.6, tx: 0, ty: 0.56, tz: -2.0 } },
+  full: { regions: [8], view: { az: 40, el: 13, w: 2.75, h: 1.25, tx: 0, ty: 0.75, tz: 0.05 } },
 } satisfies Record<string, { regions: number[]; view: Framing }>;
 export type PartId = keyof typeof PARTS;
 
@@ -40,17 +40,17 @@ export const GLASS = ["windshield", "front", "rear", "back"] as const;
 export type GlassId = (typeof GLASS)[number];
 export type TintWindow = GlassId | "full";
 export const TINT_VIEWS: Record<TintWindow, Framing> = {
-  windshield: { az: 20, el: 22, w: 0.95, h: 0.5, tx: 0, ty: 1.15, tz: 0.75 },
-  front: { az: 78, el: 7, w: 0.8, h: 0.37, tx: 0.77, ty: 1.14, tz: 0.15 },
-  rear: { az: 102, el: 7, w: 0.95, h: 0.35, tx: 0.72, ty: 1.2, tz: -1.05 },
-  back: { az: 166, el: 20, w: 0.92, h: 0.5, tx: 0, ty: 1.2, tz: -1.75 },
-  full: { az: 118, el: 11, w: 2.6, h: 1.2, tx: 0, ty: 0.72, tz: -0.15 },
+  windshield: { az: 20, el: 22, w: 0.95, h: 0.5, tx: 0, ty: 1.3, tz: 0.62 },
+  front: { az: 78, el: 7, w: 0.8, h: 0.37, tx: 0.77, ty: 1.28, tz: 0.2 },
+  rear: { az: 102, el: 7, w: 0.95, h: 0.35, tx: 0.74, ty: 1.32, tz: -1.12 },
+  back: { az: 166, el: 20, w: 0.92, h: 0.5, tx: 0, ty: 1.3, tz: -1.87 },
+  full: { az: 118, el: 11, w: 2.6, h: 1.2, tx: 0, ty: 0.77, tz: -0.15 },
 };
 /** No film: factory glass. */
 export const NO_FILM = 0;
 
 /** The whole car, for "view entire vehicle" and the wrap studio. */
-export const OVERVIEW: Framing = { az: 38, el: 11, w: 2.75, h: 1.25, tx: 0, ty: 0.65, tz: 0.05 };
+export const OVERVIEW: Framing = { az: 38, el: 11, w: 2.75, h: 1.25, tx: 0, ty: 0.7, tz: 0.05 };
 
 /** A wrap as the scene draws it. */
 export type WrapLook = { code: string; hex: string; flip?: string; effect: string; line: string };
