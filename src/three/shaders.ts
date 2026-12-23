@@ -274,6 +274,147 @@ uniform vec3 uFinB;
 // 4 sparkle, 5 Matrix.
 uniform float uTexA;
 uniform float uTexB;
+// Freestyle designs: which pattern (0 none), and the accent film's color, flip color, finish
+// and texture, before (A) and after (B) the change.
+uniform float uDesA;
+uniform float uDesB;
+uniform vec3 uAccA;
+uniform vec3 uAccB;
+uniform vec3 uAccFlipA;
+uniform vec3 uAccFlipB;
+uniform vec3 uAccFinA;
+uniform vec3 uAccFinB;
+uniform float uAccTexA;
+uniform float uAccTexB;
+// The visitor's own text on both sides: an alpha mask, how much it shows, its color, and the
+// box on the doors it fills (z from, z to, y from, y to).
+uniform sampler2D uText;
+uniform float uTextOn;
+uniform vec3 uTextCol;
+uniform vec4 uTextBox;
+
+/** 0 to 1 across an edge at d = 0, about a pixel wide (d in metres). */
+float nlAA(float d) {
+  float w = max(fwidth(d), 1e-4) * 0.8;
+  return smoothstep(-w, w, d);
+}
+/** A flat 2D position on the panel: the two axes it faces least along. */
+vec2 nlFlat(vec3 p, vec3 n) {
+  vec3 a = abs(n);
+  if (a.x > a.y && a.x > a.z) return p.zy;
+  if (a.y > a.z) return p.zx;
+  return p.xy;
+}
+/** Distance to a hexagon's edge from inside it, and the hexagon's id. */
+vec3 nlHex(vec2 uv) {
+  const vec2 r = vec2(1.0, 1.7320508);
+  vec2 h = r * 0.5;
+  vec2 a = mod(uv, r) - h;
+  vec2 b = mod(uv - h, r) - h;
+  vec2 g = dot(a, a) < dot(b, b) ? a : b;
+  vec2 id = uv - g;
+  vec2 q = abs(g);
+  float edge = 0.5 - max(dot(q, normalize(r)), q.x);
+  return vec3(edge, id);
+}
+/**
+ * How much of the accent film covers this spot for a design: 0 the base film, 1 the accent,
+ * 0.5 a mid tone (camo's third color). In metres on the Range Rover (x across, y up, z along,
+ * nose at +z, roof near y 1.6), using the panel's facing n.
+ */
+float nlDesign(float id, vec3 p, vec3 n) {
+  float ax = abs(p.x);
+  float side = smoothstep(0.45, 0.65, abs(n.x));
+  if (id < 1.5) {
+    // Twin stripes nose to tail over the hood, roof and tailgate.
+    return nlAA(ax - 0.055) * nlAA(0.175 - ax) * (1.0 - side);
+  }
+  if (id < 2.5) {
+    // A spear down each side, widest at the back, tapering out on the front door, with a pinline over it.
+    float t = clamp((p.z + 2.25) / 3.15, 0.0, 1.2);
+    float yc = 0.64 + 0.05 * t;
+    float hw = 0.12 * pow(max(0.0, 1.0 - t), 0.7);
+    float spear = nlAA(hw - abs(p.y - yc));
+    float pin = nlAA(0.007 - abs(p.y - (yc + 0.12 * pow(max(0.0, 1.0 - t * 0.85), 0.7) + 0.035))) * step(t, 1.05);
+    return max(spear, pin) * side;
+  }
+  if (id < 3.5) {
+    // Two-tone split: everything above the shoulder line (the hood too) and the mirror caps.
+    float hood = smoothstep(0.78, 0.82, p.z) * smoothstep(0.35, 0.55, n.y) * smoothstep(0.86, 0.9, p.y);
+    return max(max(nlAA(p.y - 0.96), hood), step(3.5, uKind));
+  }
+  if (id < 4.5) {
+    // Hood and roof.
+    float hood = smoothstep(0.78, 0.82, p.z) * (1.0 - smoothstep(0.82, 0.86, ax)) * smoothstep(0.25, 0.55, n.y) * smoothstep(0.88, 0.92, p.y);
+    float roof = smoothstep(1.4, 1.44, p.y) * smoothstep(0.45, 0.65, n.y);
+    return max(hood, roof);
+  }
+  if (id < 5.5) {
+    // Coachline: a fine double pinstripe along the shoulder.
+    float l1 = nlAA(0.012 - abs(p.y - 0.995));
+    float l2 = nlAA(0.006 - abs(p.y - 1.032));
+    return max(l1, l2) * side * nlAA(2.05 - abs(p.z + 0.05));
+  }
+  if (id < 6.5) {
+    // Three slashes leaning back over the rear doors.
+    float zl = p.z + (p.y - 0.75) * 0.75;
+    float m = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float bar = nlAA(0.06 - abs(zl - (-0.62 - 0.25 * fi)));
+      m = max(m, bar * nlAA(p.y - (0.42 + 0.08 * fi)) * nlAA((1.04 - 0.07 * fi) - p.y));
+    }
+    return m * side;
+  }
+  if (id < 7.5) {
+    // Halftone dots growing from nothing at the front to solid at the back.
+    vec2 uv = nlFlat(p, n) / 0.05;
+    vec2 f = fract(uv) - 0.5;
+    float r = (1.0 - smoothstep(-1.9, 1.3, p.z)) * 0.78;
+    return nlAA((r - length(f)) * 0.05);
+  }
+  if (id < 8.5) {
+    // Pixel camo in three tones.
+    vec3 q = floor(p / 0.085);
+    float v = nlNoise(q * 0.21 + 3.1) * 0.75 + nlHash(q + 17.0) * 0.25;
+    return v < 0.42 ? 0.0 : v < 0.6 ? 0.5 : 1.0;
+  }
+  if (id < 9.5) {
+    // Urban camo: soft blobs in three tones.
+    float v = nlFbm(p * 1.5 + 7.0);
+    return 0.5 * nlAA(v - 0.47) + 0.5 * nlAA(v - 0.6);
+  }
+  if (id < 10.5) {
+    // Shattered: shards of all three tones at the back, breaking up toward the nose.
+    vec3 s = p * vec3(2.6, 2.0, 1.4);
+    vec3 c = floor(s);
+    float best = 9.0;
+    vec3 cell = c;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+      vec3 g = c + vec3(float(i), float(j), float(k));
+      vec3 o = g + vec3(nlHash(g), nlHash(g + 7.1), nlHash(g + 13.7));
+      float d = dot(s - o, s - o);
+      if (d < best) { best = d; cell = g; }
+    }
+    float h = nlHash(cell + 3.3);
+    float cz = cell.z / 1.4;
+    float keep = step(h * 0.999, 1.0 - smoothstep(-1.8, 1.2, cz));
+    float tone = nlHash(cell + 9.9) < 0.55 ? 1.0 : 0.5;
+    return keep * tone;
+  }
+  if (id < 11.5) {
+    // Topographic contour lines.
+    float v = nlFbm(p * 0.75 + 2.0) * 14.0;
+    float d = abs(fract(v + 0.5) - 0.5) / max(fwidth(v), 1e-4);
+    return 1.0 - smoothstep(0.6, 1.6, d);
+  }
+  // Hive: a honeycomb outline over the body, cells filling in toward the back.
+  vec3 hx = nlHex(nlFlat(p, n) / 0.07);
+  float edge = 1.0 - nlAA(hx.x * 0.07 - 0.0045);
+  float fill = step(nlHash(vec3(hx.yz, 2.0)), 1.0 - smoothstep(-1.9, 0.9, p.z));
+  return max(edge, fill);
+}
+
 vec3 nlFlow(vec3 p, float t) {
   return vec3(
     sin(p.y * 4.1 + t * 0.9 + sin(p.z * 2.7 + t * 0.5)),
@@ -292,9 +433,14 @@ export const paintColor = /* glsl */ `
 #include <color_fragment>
 float nlWrapEdge = mix(uZ.x - 0.25, uZ.y + 0.25, uWrap);
 float nlWrapped = 1.0 - smoothstep(nlWrapEdge - 0.03, nlWrapEdge + 0.03, vNlPos.z);
-vec3 nlFin = mix(uFinA, uFinB, nlWrapped);
+// World-space facing. Some panels in the model are wound inside out (every material is
+// double-sided), so flip by the side being drawn, as three.js does for lighting.
+vec3 nlNW = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz) * (gl_FrontFacing ? 1.0 : -1.0);
+float nlDes = nlWrapped > 0.5 ? uDesB : uDesA;
+float nlAcc = nlDes > 0.5 ? nlDesign(nlDes, vNlPos, nlNW) : 0.0;
+vec3 nlFin = mix(mix(uFinA, uAccFinA, nlAcc), mix(uFinB, uAccFinB, nlAcc), nlWrapped);
 
-float nlTex = nlWrapped > 0.5 ? uTexB : uTexA;
+float nlTex = nlAcc > 0.5 ? (nlWrapped > 0.5 ? uAccTexB : uAccTexA) : (nlWrapped > 0.5 ? uTexB : uTexA);
 vec2 nlBump = vec2(0.0);
 float nlShade = 1.0;
 float nlRough = 0.0;
@@ -374,7 +520,18 @@ normal = normalize(normal + uLiquid * 0.05 * (viewMatrix * vec4(nlFlow(vNlPos * 
 if (nlTex > 0.5) normal = normalize(normal + (viewMatrix * vec4(nlU * nlBump.x + nlV * nlBump.y, 0.0)).xyz);
 float nlFacing = clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
 float nlShift = smoothstep(0.95, 0.25, nlFacing);
-diffuseColor.rgb = mix(mix(uColA, uFlipA, nlShift), mix(uColB, uFlipB, nlShift), nlWrapped) * nlShade;
+vec3 nlBaseCol = mix(mix(uColA, uFlipA, nlShift), mix(uColB, uFlipB, nlShift), nlWrapped);
+vec3 nlAccCol = mix(mix(uAccA, uAccFlipA, nlShift), mix(uAccB, uAccFlipB, nlShift), nlWrapped);
+diffuseColor.rgb = mix(nlBaseCol, nlAccCol, nlAcc) * nlShade;
+// The visitor's name, on the doors of both sides, reading front to back on each.
+if (uTextOn > 0.001) {
+  float nlZt = (vNlPos.z - uTextBox.x) / (uTextBox.y - uTextBox.x);
+  vec2 nlTuv = vec2(vNlPos.x > 0.0 ? 1.0 - nlZt : nlZt, (vNlPos.y - uTextBox.z) / (uTextBox.w - uTextBox.z));
+  float nlIn = step(0.0, nlTuv.x) * step(nlTuv.x, 1.0) * step(0.0, nlTuv.y) * step(nlTuv.y, 1.0);
+  float nlBody = step(0.5, uKind) * step(uKind, 1.5);
+  float nlTa = texture2D(uText, clamp(nlTuv, 0.0, 1.0)).a * nlIn * nlBody * smoothstep(0.55, 0.75, abs(nlNW.x)) * uTextOn;
+  diffuseColor.rgb = mix(diffuseColor.rgb, uTextCol, nlTa);
+}
 `;
 
 export const paintCoat = /* glsl */ `

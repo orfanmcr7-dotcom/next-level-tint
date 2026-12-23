@@ -6,6 +6,7 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   Color,
   DoubleSide,
   Group,
@@ -48,7 +49,7 @@ import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
 import { chapters, shades, work } from "@/content";
 import type { SceneState } from "@/three/director";
 import { REEL, tintFor, vltFor } from "@/three/poses";
-import { GLASS, NO_FILM, PARTS, REGIONS, studio, type GlassId, type PartId, type TintWindow, type WrapLook } from "@/three/studio";
+import { GLASS, NO_FILM, PARTS, REGIONS, studio, type FilmLook, type GlassId, type PartId, type TintWindow, type WrapLook } from "@/three/studio";
 import { reelControl, stage } from "@/three/support";
 import * as G from "@/three/shaders";
 
@@ -73,14 +74,25 @@ const FINISH = {
   matte: [0.78, 0.05, 0.0],
   flip: [0.36, 0.6, 0.45],
 } as const;
-type Look = { code: string; color: Color; flip: Color; finish: Vector3; tex: number };
-const WRAP_COLORS: Look[] = chapters.wraps.colors.map((c) => ({
-  code: c.code,
-  color: new Color(c.hex),
-  flip: new Color("flip" in c ? c.flip : c.hex),
-  finish: new Vector3(...FINISH[c.kind as keyof typeof FINISH]),
-  tex: 0,
-}));
+/** A film on the car, and the design (0 none) laid over it in an accent film. */
+type Look = {
+  code: string;
+  color: Color;
+  flip: Color;
+  finish: Vector3;
+  tex: number;
+  design: number;
+  acc: Color;
+  accFlip: Color;
+  accFin: Vector3;
+  accTex: number;
+};
+const WRAP_COLORS: Look[] = chapters.wraps.colors.map((c) => {
+  const color = new Color(c.hex);
+  const flip = new Color("flip" in c ? c.flip : c.hex);
+  const finish = new Vector3(...FINISH[c.kind as keyof typeof FINISH]);
+  return { code: c.code, color, flip, finish, tex: 0, design: 0, acc: color, accFlip: flip, accFin: finish, accTex: 0 };
+});
 
 /**
  * The wrap studio's films: how each 3M line and effect catches the light (roughness,
@@ -102,21 +114,80 @@ const METALLIC: Record<string, [number, number, number]> = {
   Matte: [0.62, 0.4, 0.0],
   Texture: [0.5, 0.4, 0.15],
 };
-const TEXTURE: Record<string, number> = { solid: 0, metallic: 1, flip: 1, carbon: 2, brushed: 3, sparkle: 4, matrix: 5 };
-const looks = new Map<string, Look>();
-function lookFor(w: WrapLook): Look {
-  let l = looks.get(w.code);
-  if (l) return l;
+const TEXTURE: Record<string, number> = { solid: 0, metallic: 1, flip: 1, carbon: 2, brushed: 3, sparkle: 4, matrix: 5, chrome: 0 };
+// Chrome is bare metal: the film's color tints the reflection. Printed swatches of chrome come
+// out dark, so lift them, or the car would only mirror the dark sky.
+const CHROME: Record<string, [number, number, number]> = { Satin: [0.3, 0.95, 0.0], Matte: [0.45, 0.9, 0.0] };
+function finishFor(w: FilmLook): [number, number, number] {
   let fin = SHEEN[w.line] ?? SHEEN.Gloss;
   if (w.effect === "metallic" || w.effect === "sparkle") fin = METALLIC[w.line] ?? METALLIC.Gloss;
   if (w.effect === "flip") fin = w.line === "Satin" ? [0.36, 0.6, 0.45] : [0.24, 0.6, 1.0];
   if (w.effect === "carbon") fin = [0.36, 0.3, 0.55];
   if (w.effect === "brushed") fin = [0.3, 0.92, 0.25];
   if (w.effect === "matrix") fin = [0.5, 0.2, 0.1];
-  if (w.code === "DM12") fin = [0.95, 0.0, 0.0];
-  l = { code: w.code, color: new Color(w.hex), flip: new Color(w.flip ?? w.hex), finish: new Vector3(...fin), tex: TEXTURE[w.effect] ?? 0 };
-  looks.set(w.code, l);
+  if (w.effect === "chrome") fin = CHROME[w.line] ?? [0.07, 1.0, 0.0];
+  if (w.code === "3m:DM12") fin = [0.95, 0.0, 0.0];
+  return fin;
+}
+const hsl = { h: 0, s: 0, l: 0 };
+function colorFor(hex: string, effect: string) {
+  const c = new Color(hex);
+  if (effect === "chrome") {
+    c.getHSL(hsl);
+    c.setHSL(hsl.h, hsl.s, 0.5 + 0.4 * hsl.l);
+  }
+  return c;
+}
+const looks = new Map<string, Look>();
+function lookFor(w: WrapLook): Look {
+  const key = `${w.code}|${w.design ?? 0}|${w.accent?.code ?? ""}`;
+  let l = looks.get(key);
+  if (l) return l;
+  const a = w.accent ?? w;
+  l = {
+    code: key,
+    color: colorFor(w.hex, w.effect),
+    flip: colorFor(w.flip ?? w.hex, w.effect),
+    finish: new Vector3(...finishFor(w)),
+    tex: TEXTURE[w.effect] ?? 0,
+    design: w.design ?? 0,
+    acc: colorFor(a.hex, a.effect),
+    accFlip: colorFor(a.flip ?? a.hex, a.effect),
+    accFin: new Vector3(...finishFor(a)),
+    accTex: TEXTURE[a.effect] ?? 0,
+  };
+  looks.set(key, l);
   return l;
+}
+
+/**
+ * The visitor's text, drawn white on a clear canvas the paint shader uses as a mask. The box is
+ * on the doors, between the wheel arches and below the handles, in metres (see nlParts).
+ */
+const TEXT_BOX = new Vector4(-1.12, 0.78, 0.73, 0.95);
+function textCanvas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2048;
+  canvas.height = Math.round((2048 * (TEXT_BOX.w - TEXT_BOX.z)) / (TEXT_BOX.y - TEXT_BOX.x));
+  return canvas;
+}
+function drawText(canvas: HTMLCanvasElement, value: string, font: string) {
+  const g = canvas.getContext("2d")!;
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  if (!value) return;
+  const h = canvas.height;
+  let size = h * 0.78;
+  g.font = `${font.replace("SIZE", `${size}px`)}`;
+  const wide = g.measureText(value).width;
+  const room = canvas.width * 0.94;
+  if (wide > room) {
+    size *= room / wide;
+    g.font = `${font.replace("SIZE", `${size}px`)}`;
+  }
+  g.fillStyle = "#fff";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(value, canvas.width / 2, h * 0.54);
 }
 
 /** Where the 3D pin for each PPF pick points: a spot on the part, and the way that part faces. */
@@ -443,6 +514,9 @@ export async function createScene(opts: SceneOptions) {
     uPartB: { value: new Vector4() },
     uPartC: { value: new Vector3(0, 0, 9) },
   };
+  const textCanvasEl = textCanvas();
+  const textTexture = new CanvasTexture(textCanvasEl);
+  textTexture.anisotropy = 4;
   const paintU = {
     uWrap: { value: 0 },
     uFilm: { value: 0 },
@@ -459,6 +533,20 @@ export async function createScene(opts: SceneOptions) {
     uFinB: { value: WRAP_COLORS[0].finish.clone() },
     uTexA: { value: 0 },
     uTexB: { value: 0 },
+    uDesA: { value: 0 },
+    uDesB: { value: 0 },
+    uAccA: { value: WRAP_COLORS[0].color.clone() },
+    uAccB: { value: WRAP_COLORS[0].color.clone() },
+    uAccFlipA: { value: WRAP_COLORS[0].flip.clone() },
+    uAccFlipB: { value: WRAP_COLORS[0].flip.clone() },
+    uAccFinA: { value: WRAP_COLORS[0].finish.clone() },
+    uAccFinB: { value: WRAP_COLORS[0].finish.clone() },
+    uAccTexA: { value: 0 },
+    uAccTexB: { value: 0 },
+    uText: { value: textTexture },
+    uTextOn: { value: 0 },
+    uTextCol: { value: new Color("#ffffff") },
+    uTextBox: { value: TEXT_BOX },
   };
 
   // kind (for the PPF studio): 0 not bodywork, 1 paint, 2 dark trim panels, 3 headlight lenses,
@@ -686,6 +774,7 @@ export async function createScene(opts: SceneOptions) {
   let slow = 0;
   let lastNow = performance.now();
   let lastKey = "";
+  let textDrawn = "";
   // The wrap studio's color change: a quick wipe from what's on the car to the pick.
   const swap = { key: "film", on: false, t: 1, from: WRAP_COLORS[0], to: WRAP_COLORS[0] };
   const partW = new Float32Array(REGIONS);
@@ -750,15 +839,25 @@ export async function createScene(opts: SceneOptions) {
       paintU.uFinB.value.copy(b.finish);
       paintU.uTexA.value = a.tex;
       paintU.uTexB.value = b.tex;
+      paintU.uDesA.value = a.design;
+      paintU.uDesB.value = b.design;
+      paintU.uAccA.value.copy(a.acc);
+      paintU.uAccB.value.copy(b.acc);
+      paintU.uAccFlipA.value.copy(a.accFlip);
+      paintU.uAccFlipB.value.copy(b.accFlip);
+      paintU.uAccFinA.value.copy(a.accFin);
+      paintU.uAccFinB.value.copy(b.accFin);
+      paintU.uAccTexA.value = a.accTex;
+      paintU.uAccTexB.value = b.accTex;
       paintU.uWrap.value = t;
     };
     // The wrap studio's pick shows while it's on screen, and stays on the car below it.
     const pick = studio.wrap.pick && ((s.studioMode === "wrap" && s.studioW > 0.5) || studio.wrap.keep) ? studio.wrap.pick : null;
     const filmNow = WRAP_COLORS[Math.round(w)];
-    const wantKey = pick ? pick.code : "film";
+    const next = pick ? lookFor(pick) : filmNow;
+    const wantKey = pick ? next.code : "film";
     if (wantKey !== swap.key) {
       const showing = swap.on ? (swap.t > 0.5 ? swap.to : swap.from) : filmNow;
-      const next = pick ? lookFor(pick) : filmNow;
       swap.from = showing;
       swap.to = next;
       swap.key = wantKey;
@@ -774,6 +873,24 @@ export async function createScene(opts: SceneOptions) {
     } else {
       setLooks(WRAP_COLORS[Math.max(0, i)], WRAP_COLORS[Math.min(last, i + 1)], Math.min(1, Math.max(0, w - Math.max(0, i))));
     }
+
+    // The visitor's text rides along with their pick, fading in and out with it.
+    const txt = studio.wrap.text;
+    const textKey = `${txt.value}|${txt.font}`;
+    if (textKey !== textDrawn) {
+      textDrawn = textKey;
+      const draw = () => {
+        if (textDrawn !== textKey) return;
+        drawText(textCanvasEl, txt.value, txt.font);
+        textTexture.needsUpdate = true;
+        studio.version++;
+      };
+      if (txt.value && txt.font && document.fonts) document.fonts.load(txt.font.replace("SIZE", "64px"), txt.value).then(draw, draw);
+      else draw();
+    }
+    paintU.uTextCol.value.set(txt.color);
+    const textWant = pick && txt.value ? 1 : 0;
+    paintU.uTextOn.value = reduced ? textWant : paintU.uTextOn.value + (textWant - paintU.uTextOn.value) * (1 - Math.exp(-Math.max(0, dt) / 1000 * 6));
 
     // PPF studio: light up the picked part, crossfading when the pick changes.
     const inPpf = s.studioMode === "ppf";

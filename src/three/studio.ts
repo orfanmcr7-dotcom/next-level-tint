@@ -52,8 +52,12 @@ export const NO_FILM = 0;
 /** The whole car, for "view entire vehicle" and the wrap studio. */
 export const OVERVIEW: Framing = { az: 38, el: 11, w: 2.75, h: 1.25, tx: 0, ty: 0.7, tz: 0.05 };
 
-/** A wrap as the scene draws it. */
-export type WrapLook = { code: string; hex: string; flip?: string; effect: string; line: string };
+/** A film as the scene draws it; `code` is the film's id, unique across brands. */
+export type FilmLook = { code: string; hex: string; flip?: string; effect: string; line: string };
+/** A wrap as the scene draws it: the base film, and a freestyle design laid over it in an accent film. */
+export type WrapLook = FilmLook & { design?: number; accent?: FilmLook };
+/** Text on the doors: the words, a font for the canvas, and its color. */
+export type WrapText = { value: string; font: string; color: string };
 
 export const studio = {
   /** Which studio has the camera this frame, and how fully (0–1). Written by the director. */
@@ -73,6 +77,8 @@ export const studio = {
     pick: null as WrapLook | null,
     /** Below the wrap studio the car keeps the picked color; above it the scroll film plays. */
     keep: false,
+    /** Shows with the pick; empty for none. */
+    text: { value: "", font: "", color: "#ffffff" } as WrapText,
   },
   /** The visitor's own turn on top of the view: degrees, with a fling that slows down. */
   orbit: { az: 0, el: 0, vAz: 0, dragging: false, touched: 0 },
@@ -115,6 +121,14 @@ export function viewWhole(mode: StudioMode) {
   resetOrbit();
 }
 
+/** Turn the car to a set angle round it, relative to the studio's own view (the wrap studio's text check). */
+export function turnTo(az: number) {
+  studio.orbit.az = az;
+  studio.orbit.vAz = 0;
+  studio.orbit.touched = performance.now();
+  studio.version++;
+}
+
 export function resetOrbit() {
   studio.orbit.az = 0;
   studio.orbit.el = 0;
@@ -133,6 +147,11 @@ export function nudge(dAz: number, dEl = 0) {
 
 export function pickWrap(look: WrapLook) {
   studio.wrap.pick = look;
+  studio.version++;
+}
+
+export function setWrapText(text: WrapText) {
+  studio.wrap.text = text;
   studio.version++;
 }
 

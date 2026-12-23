@@ -78,7 +78,7 @@ export function Footer() {
           <a className="underline hover:text-fog" href="https://creativecommons.org/licenses/by/4.0/">
             CC BY 4.0
           </a>{" "}
-          and modified (opening door, window groups, plates, recolored, resized, slimmed). Land Rover and Range Rover are trademarks of Jaguar Land Rover Limited. Wrap colors are approximations of 3M 2080 Wrap Film; 3M is a trademark of 3M Company.
+          and modified (opening door, window groups, plates, recolored, resized, slimmed). Land Rover and Range Rover are trademarks of Jaguar Land Rover Limited. Wrap colors are screen approximations of each maker's films, and some are estimates. 3M, Avery Dennison, ORAFOL, ORACAL, KPMF, HEXIS, SKINTAC, TeckWrap, Arlon, Fedrigoni, VViViD, Inozetek, Grafityp, Briteline, Rwraps and CARBINS are trademarks of their owners, who don't sponsor or endorse this site.
         </p>
       </div>
     </footer>

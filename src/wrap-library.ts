@@ -1,9 +1,11 @@
 /**
- * The 3M 2080 Wrap Film lineup, transcribed from the color chart the shop sent
- * (3M's 2025 "Level up your color" chart): every name and code is 3M's own.
- * Hex values were sampled from that chart image and hand-corrected where the print
- * lighting skewed them (whites, flips), so treat them as screen approximations.
- * Starred colors on the chart are metallic and/or pearl.
+ * Every wrap film the studio offers. 3M's 2080 lineup is here in full, transcribed from the
+ * color chart the shop sent (3M's 2025 "Level up your color" chart): every name and code is
+ * 3M's own. Hex values were sampled from that chart image and hand-corrected where the print
+ * lighting skewed them (whites, flips), so treat them as screen approximations. Starred colors
+ * on the chart are metallic and/or pearl.
+ *
+ * The other makers' films are in wrap-brands.ts, loaded after the page so they don't slow it.
  *
  * To add a color 3M releases later: add a line to LIBRARY with the code and name exactly
  * as 3M prints them.
@@ -11,12 +13,67 @@
 
 export type Line = "High Gloss" | "Gloss" | "Satin" | "Matte" | "Texture";
 /** How the film looks up close; drives the 3D finish and the swatch. */
-export type Effect = "solid" | "metallic" | "flip" | "carbon" | "brushed" | "sparkle" | "matrix";
+export type Effect = "solid" | "metallic" | "flip" | "carbon" | "brushed" | "sparkle" | "matrix" | "chrome";
 export type Family = "black" | "gray" | "silver" | "white" | "red" | "pink" | "purple" | "blue" | "teal" | "green" | "yellow" | "orange" | "gold" | "brown";
 
+/** Indexes used by the rows in wrap-brands.ts. */
+export const FINISHES: Line[] = ["High Gloss", "Gloss", "Satin", "Matte", "Texture"];
+export const EFFECTS: Effect[] = ["solid", "metallic", "flip", "carbon", "brushed", "sparkle", "matrix", "chrome"];
+
+export type BrandId =
+  | "3m"
+  | "avery"
+  | "oracal"
+  | "kpmf"
+  | "hexis"
+  | "teckwrap"
+  | "arlon"
+  | "fedrigoni"
+  | "vvivid"
+  | "inozetek"
+  | "grafityp"
+  | "briteline"
+  | "rwraps"
+  | "carbins";
+
+export type Brand = {
+  id: BrandId;
+  name: string;
+  /** The film range, as the maker names it. */
+  film: string;
+  /** Extra words a visitor might search for this brand by. */
+  also?: string;
+  /** The maker publishes no swatch colors we could measure, so every color shown is our estimate. */
+  estimated?: boolean;
+};
+
+export const BRANDS: Brand[] = [
+  { id: "3m", name: "3M", film: "2080 Wrap Film" },
+  { id: "avery", name: "Avery Dennison", film: "Supreme Wrapping Film", also: "sw900" },
+  { id: "oracal", name: "ORAFOL", film: "ORACAL 970RA", also: "oracal" },
+  { id: "kpmf", name: "KPMF", film: "", also: "k75000 k87500" },
+  { id: "hexis", name: "HEXIS", film: "SKINTAC HX20000", also: "skintac" },
+  { id: "teckwrap", name: "TeckWrap", film: "", also: "teck" },
+  { id: "arlon", name: "Arlon Graphics", film: "Premium Color Change", also: "pcc" },
+  { id: "fedrigoni", name: "Fedrigoni", film: "F-Wrap Ultimate 1000", also: "fwrap" },
+  { id: "vvivid", name: "VViViD", film: "VViViD+", also: "vivid", estimated: true },
+  { id: "inozetek", name: "Inozetek", film: "" },
+  { id: "grafityp", name: "Grafityp", film: "GrafiWrap" },
+  { id: "briteline", name: "Briteline", film: "ColorCAST" },
+  { id: "rwraps", name: "Rwraps", film: "", also: "rvinyl", estimated: true },
+  { id: "carbins", name: "CARBINS", film: "TPU color PPF", also: "ppf", estimated: true },
+];
+export const BRAND = new Map(BRANDS.map((b) => [b.id, b]));
+
 export type WrapFilm = {
+  /** Unique across brands: "3m:G217", "avery:SW900-475-O:gloss". */
+  id: string;
+  brand: BrandId;
+  /** The maker's code; a few makers print none. */
   code: string;
   name: string;
+  /** The maker's own range within its lineup, like "Gloss Metallic" or "Cast Chrome". */
+  series?: string;
   line: Line;
   hex: string;
   /** Flip films: the color seen at a glancing angle. */
@@ -25,9 +82,13 @@ export type WrapFilm = {
   families: Family[];
   /** Shadow, Matrix, Dead Matte and the sparkle films. */
   specialty?: boolean;
+  /** No published swatch to measure: the color is estimated from the name. */
+  estimated?: boolean;
 };
 
 const w = (code: string, name: string, line: Line, hex: string, effect: Effect, families: string, extra: Partial<WrapFilm> = {}): WrapFilm => ({
+  id: `3m:${code}`,
+  brand: "3m",
   code,
   name,
   line,
@@ -160,10 +221,51 @@ export const LIBRARY: WrapFilm[] = [
   w("CFS201", "Carbon Fiber Anthracite", "Texture", "#4a4a50", "carbon", "gray"),
 ];
 
-export const BY_CODE = new Map(LIBRARY.map((f) => [f.code, f]));
+/** Every film the studio knows; the other brands join once wrap-brands.ts has loaded. */
+let films: WrapFilm[] = LIBRARY;
+export const allFilms = () => films;
+export const BY_ID = new Map(LIBRARY.map((f) => [f.id, f]));
 
-/** "Gloss Hot Rod Red". Texture films (and Dead Matte Black) go by their name alone. */
-export const filmName = (f: WrapFilm) => (f.line === "Texture" || f.name.includes(f.line) ? f.name : `${f.line} ${f.name}`);
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+let loading: Promise<void> | null = null;
+
+/** Fetch the other makers' films (once). Resolves when allFilms() holds every brand. */
+export function loadBrands() {
+  loading ??= import("@/wrap-brands").then(({ BRAND_FILMS }) => {
+    const more: WrapFilm[] = [];
+    for (const b of BRANDS) {
+      for (const [code, name, series, fin, hex, eff, fams, flip, est] of BRAND_FILMS[b.id] ?? []) {
+        const line = FINISHES[fin];
+        let id = `${b.id}:${slug(code || name)}:${slug(line)}`;
+        for (let k = 2; BY_ID.has(id); k++) id = `${b.id}:${slug(code || name)}:${slug(line)}-${k}`;
+        const f: WrapFilm = { id, brand: b.id, code, name, series, line, hex, effect: EFFECTS[eff], families: fams.split(" ") as Family[] };
+        if (flip) f.flip = flip;
+        if (est || b.estimated) f.estimated = true;
+        BY_ID.set(id, f);
+        more.push(f);
+      }
+    }
+    films = [...LIBRARY, ...more];
+  });
+  return loading;
+}
+
+const FINISH_WORD = /\b(gloss|glossy|matte?|satin|chrome|texture)\b/i;
+
+/**
+ * "Gloss Hot Rod Red". Names that already say their finish (and texture films) stand alone;
+ * HEXIS prints codes only, so those read "Gloss HX20008B".
+ */
+export const filmName = (f: WrapFilm) => (f.line === "Texture" || FINISH_WORD.test(f.name) || f.name.includes(f.line) ? f.name : `${f.line} ${f.name}`);
+
+/** "Avery Dennison Supreme Wrapping Film", or the maker's range when it names none. */
+export function brandLine(f: WrapFilm) {
+  const b = BRAND.get(f.brand)!;
+  return [b.name, b.film || f.series].filter(Boolean).join(" ");
+}
+
+/** The film as the quote should name it: "3M 2080 Wrap Film: Gloss Deep Blue Metallic (G217)". */
+export const fullName = (f: WrapFilm) => `${brandLine(f)}: ${filmName(f)}${f.code && f.code !== f.name ? ` (${f.code})` : ""}`;
 
 export const FINISH_FILTERS = [
   { id: "all", label: "All" },
@@ -171,9 +273,10 @@ export const FINISH_FILTERS = [
   { id: "gloss", label: "Gloss" },
   { id: "satin", label: "Satin" },
   { id: "matte", label: "Matte" },
-  { id: "metallic", label: "Metallic & pearl" },
-  { id: "flip", label: "Color flip" },
-  { id: "carbon", label: "Carbon fiber" },
+  { id: "metallic", label: "Metallic" },
+  { id: "flip", label: "Flip" },
+  { id: "chrome", label: "Chrome" },
+  { id: "carbon", label: "Carbon" },
   { id: "brushed", label: "Brushed" },
   { id: "specialty", label: "Specialty" },
 ] as const;
@@ -193,6 +296,8 @@ export function finishMatches(f: WrapFilm, id: FinishFilter) {
       return f.line === "Matte";
     case "metallic":
       return f.effect === "metallic" || (f.effect === "sparkle" && f.line !== "Texture") || f.effect === "brushed";
+    case "chrome":
+      return f.effect === "chrome";
     case "flip":
       return f.effect === "flip";
     case "carbon":
@@ -223,9 +328,9 @@ export const FAMILIES: { id: Family; label: string; dot: string }[] = [
 ];
 
 /**
- * Popular color names that aren't 3M's, pointing at the closest films in the lineup.
- * Searching one shows those films with a note that they're the nearest match, never as
- * if 3M sold a color by that name.
+ * Popular color names no maker uses, pointing at the closest 3M films. Searching one shows
+ * those films with a note that they're the nearest match, never as if a maker sold a color by
+ * that name.
  */
 const ALIKE: [string[], string[]][] = [
   [["cement"], ["S51", "G31", "HG31"]],
@@ -266,35 +371,46 @@ const EFFECT_WORDS: Record<Effect, string> = {
   brushed: "brushed metal metallic texture",
   sparkle: "sparkle glitter metallic flake",
   matrix: "matrix texture",
+  chrome: "chrome mirror metal",
 };
 
-const haystack = new Map(
-  LIBRARY.map((f) => [f.code, norm(`${f.code} ${f.line} ${f.name} ${f.families.join(" ")} ${EFFECT_WORDS[f.effect]} ${f.specialty ? "specialty" : ""}`).split(" ")]),
-);
+const haystacks = new Map<string, string[]>();
+function haystack(f: WrapFilm) {
+  let h = haystacks.get(f.id);
+  if (!h) {
+    const b = BRAND.get(f.brand)!;
+    h = norm(
+      `${f.code} ${f.line} ${f.name} ${f.series ?? ""} ${b.name} ${b.film} ${b.also ?? ""} ${f.families.join(" ")} ${EFFECT_WORDS[f.effect]} ${f.specialty ? "specialty" : ""}`,
+    ).split(" ");
+    haystacks.set(f.id, h);
+  }
+  return h;
+}
 
 /**
- * Films matching a typed query, best first: every word has to start a word of the
- * film's name, finish, code or color family, and films whose own name holds the words
- * rank above ones that only match by finish or family. When nothing in 3M's names
- * matches, a known color name (like "cherry") gives the closest films instead, and
- * `alike` says which name that was.
+ * Films in `pool` matching a typed query, best first: every word has to start a word of the
+ * film's name, finish, code, brand or color family, and films whose own name holds the words
+ * rank above ones that only match by finish or family. When nothing matches, a known color
+ * name (like "cherry") gives the closest 3M films instead, and `alike` says which name that was.
  */
-export function searchFilms(query: string): { codes: string[] | null; alike: string } {
+export function searchFilms(query: string, pool: WrapFilm[]): { films: WrapFilm[] | null; alike: string } {
   const q = norm(query);
-  if (!q) return { codes: null, alike: "" };
+  if (!q) return { films: null, alike: "" };
   const words = q.split(" ");
-  const hits: { code: string; score: number; i: number }[] = [];
-  LIBRARY.forEach((f, i) => {
-    const h = haystack.get(f.code)!;
+  const hits: { f: WrapFilm; score: number; i: number }[] = [];
+  pool.forEach((f, i) => {
+    const h = haystack(f);
     if (!words.every((wd) => h.some((hw) => hw.startsWith(wd)))) return;
     const own = norm(`${f.line} ${f.name} ${f.code}`).split(" ");
     const score = words.filter((wd) => own.some((hw) => hw.startsWith(wd))).length + (norm(filmName(f)).includes(q) ? 2 : 0);
-    hits.push({ code: f.code, score, i });
+    hits.push({ f, score, i });
   });
-  if (hits.length) return { codes: hits.sort((a, b) => b.score - a.score || a.i - b.i).map((h) => h.code), alike: "" };
+  if (hits.length) return { films: hits.sort((a, b) => b.score - a.score || a.i - b.i).map((h) => h.f), alike: "" };
   for (const [names, list] of ALIKE) {
     const hit = names.find((n) => q.includes(n));
-    if (hit) return { codes: list, alike: hit };
+    if (!hit) continue;
+    const near = list.map((c) => BY_ID.get(`3m:${c}`)).filter((f): f is WrapFilm => !!f && pool.includes(f));
+    if (near.length) return { films: near, alike: hit };
   }
-  return { codes: [], alike: "" };
+  return { films: [], alike: "" };
 }

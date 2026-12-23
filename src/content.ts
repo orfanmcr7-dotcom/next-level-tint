@@ -100,7 +100,7 @@ export const chapters = {
     id: "wraps",
     kicker: "Vinyl wrap",
     title: "New color, same paint underneath",
-    body: "Watch the car try on a few 3M colors. When you want a change, the wrap peels off and your paint's still there.",
+    body: "Watch the car try on a few colors. When you want a change, the wrap peels off and your paint's still there.",
     /**
      * Colors from the 3M 2080 Wrap Film chart the shop sent. Hex values were sampled from
      * the chart image, so they're approximate. `kind` sets how the film catches the light.
@@ -131,7 +131,8 @@ export const chapters = {
 
 /**
  * The two hands-on studios, each straight after its 3D chapter. PPF: pick a part and the
- * camera goes to it. Wraps: the full 3M 2080 lineup (in src/wrap-library.ts) on the car.
+ * camera goes to it. Wraps: every brand's films (src/wrap-library.ts and src/wrap-brands.ts),
+ * freestyle designs (src/wrap-designs.ts) and the visitor's own name, on the car.
  */
 export const studios = {
   tint: {
@@ -184,15 +185,38 @@ export const studios = {
   wrap: {
     id: "wrap-studio",
     kicker: "Wrap studio",
-    title: "Try every 3M color",
-    body: "All of 3M's 2080 colors. Tap one and it goes right on the car, then drag to watch the finish catch the light.",
+    title: "Build your wrap",
+    body: "Pick a brand and a color, add a design or your name, and see it on the car before we cut a thing.",
+    tabsLabel: "Wrap options",
+    tabs: { colors: "Colors", designs: "Designs", name: "Your name" },
+    brandLabel: "Brand",
+    allBrands: "All brands",
+    everyBrand: "Every maker at once",
+    brandRange: "Full lineup",
+    loading: "Loading…",
     search: "Search colors",
-    searchHint: "Name, finish or code, like Nardo or G12",
+    searchHint: "Name, finish or code, like Nardo or SW900",
     finishLabel: "Finish",
     familyLabel: "Color family",
+    gridLabel: "Wrap films",
     saved: "Saved",
+    targetLabel: "Which film you're picking",
+    baseLabel: "Base film",
+    accentLabel: "Accent film",
+    change: "Change",
+    designsLabel: "Freestyle designs",
+    onCar: "On the car",
+    shownIn: "Shown in",
+    designNote: "Designs are starting points. We'll lay yours out on your actual car before anything goes on it.",
+    nameLabel: "Your name, a word or a number",
+    namePlaceholder: "Type it here",
+    nameWhere: "on both sides, along the doors",
+    fontLabel: "Style",
+    textColorLabel: "Color",
+    nameSee: "Turn the car to the door",
+    estimated: "This maker doesn't publish swatch colors we could match, so the screen color is our best guess. Ask to see the real sample.",
     note: "Screens only get close. Come see the real film at the shop before you pick.",
-    quote: "Get a quote for this color",
+    quote: "Get a quote for this wrap",
     noWebgl: "Your browser isn't showing the 3D car, so colors show on the swatch only.",
   },
   /** Turn controls over the car. */
