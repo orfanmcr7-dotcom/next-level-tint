@@ -62,7 +62,8 @@ export const tintFor = (vlt: number) => (FACTORY_VLT - vlt) / (FACTORY_VLT - 5);
 export const vltFor = (tint: number) => FACTORY_VLT - tint * (FACTORY_VLT - 5);
 
 const T = tintFor;
-const READ = 0.8;
+/** How far the scene dims behind a text section. The sections are solid panels now, so the car stays bright as it slides back up. */
+const READ = 0;
 
 export const START: Pose = {
   az: 34,
@@ -112,9 +113,10 @@ export const KEYS: Key[] = [
   { at: "tint", f: 1, pose: { tint: T(5), az: 116, el: 4, w: 2.4, h: 1.2, tx: 0, ty: 0.7, tz: -0.05, sx: 0.2, glass: 0 }, phone: { w: 2.05, sx: 0 } },
   { at: "tint-more", dy: -1, pose: { dim: 0 } },
   { at: "tint-more", dy: -0.45, pose: { dim: READ, az: 132, tint: T(20) } },
+  ...riseKeys("tint-more", "ppf", 0.22),
 
   // PPF: low at the nose, film sweeps from the bumper back over hood, fenders and mirrors.
-  { at: "ppf", dy: -0.6, pose: { dim: READ, az: 168 } },
+  { at: "ppf", dy: -0.6, pose: { dim: READ, az: 168, sy: -0.6 }, phone: { sy: 0.22 - 0.6 } },
   { at: "ppf", f: 0, pose: { az: 26, el: 3, w: 1.85, h: 0.95, ty: 0.6, tz: 1.35, sx: 0.2, sy: 0, dim: 0, film: 0, ppf: 0, flare: 0.7 }, phone: { sx: 0, sy: 0.22, w: 1.75 } },
   { at: "ppf", f: 0.14, pose: { film: 1, az: 22 } },
   { at: "ppf", f: 0.24, pose: { ppf: 0 } },
@@ -123,25 +125,28 @@ export const KEYS: Key[] = [
   { at: "ppf", f: 1, pose: { film: 0.3, az: -20 } },
   { at: "ppf-more", dy: -1, pose: { dim: 0 } },
   { at: "ppf-more", dy: -0.45, pose: { dim: READ, az: -42, film: 0.1 } },
+  ...riseKeys("ppf-more", "wraps", 0.2),
 
   // Wrap: a full 360 around the car while each color goes on tail to nose, one after another.
-  { at: "wraps", dy: -0.6, pose: { dim: READ, az: -56 } },
+  { at: "wraps", dy: -0.6, pose: { dim: READ, az: -56, sy: -0.6 }, phone: { sy: 0.2 - 0.6 } },
   { at: "wraps", f: 0, pose: { az: -60, el: 16, w: 2.8, h: 1.35, ty: 0.55, tz: 0, sx: 0.18, sy: 0, dim: 0, film: 0, wrap: 0, hue: 0 }, phone: { sx: 0, sy: 0.2, w: 2.4 } },
   ...wrapKeys(),
   { at: "wraps-more", dy: -1, pose: { dim: 0 } },
   { at: "wraps-more", dy: -0.45, pose: { dim: READ, az: -146 - 360 } },
+  ...riseKeys("wraps-more", "coating", 0.22),
 
   // Ceramic coating: close on the tail, the coating pours over the paint from the roof down.
-  { at: "coating", dy: -0.6, pose: { dim: READ, az: -154 - 360 } },
+  { at: "coating", dy: -0.6, pose: { dim: READ, az: -154 - 360, sy: -0.6 }, phone: { sy: 0.22 - 0.6 } },
   { at: "coating", f: 0, pose: { az: -158 - 360, el: 5, w: 2.05, h: 1.05, ty: 0.65, tz: -0.95, sx: 0.2, sy: 0, dim: 0, gloss: 0 }, phone: { sx: 0, sy: 0.22, w: 1.85 } },
   { at: "coating", f: 0.18, pose: { gloss: 0 } },
   { at: "coating", f: 0.82, pose: { gloss: 1, az: -200 - 360, el: 9 } },
   { at: "coating", f: 1, pose: { az: -210 - 360 } },
   { at: "coating-more", dy: -1, pose: { dim: 0 } },
   { at: "coating-more", dy: -0.45, pose: { dim: READ, az: -226 - 360, w: 2.8, h: 1.25, tz: 0 }, phone: { w: 2.4 } },
+  ...riseKeys("coating-more", "work", 0.2),
 
   // Shop footage: the screens rise on their ring and turn past the camera one clip at a time.
-  { at: "work", dy: -0.6, pose: { dim: READ, az: -238 - 360 } },
+  { at: "work", dy: -0.6, pose: { dim: READ, az: -238 - 360, sy: -0.6 }, phone: { sy: 0.2 - 0.6 } },
   ...reelKeys(),
 
   // The rest of the page: a slow lap while you read.
@@ -151,6 +156,19 @@ export const KEYS: Key[] = [
   // Finale: back to the opening angle, door open.
   { at: "quote", dy: -0.05, pose: { ...START, az: 34 - 720, sx: 0.24, sy: -0.12, dim: 0.5, door: 1, tint: T(20), film: 0, ppf: 1, wrap: WRAPS - 1, gloss: 1, hue: 1, sparks: 1.5, reel: CLIPS - 1, screens: 0 }, phone: { sx: 0, sy: 0.17, w: 2.35 } },
 ];
+
+/**
+ * A text panel covers the screen, then the next chapter slides up over it (src/lib/sheets.ts).
+ * Hold the camera while the panel arrives, drop the car a screen down while it's hidden, and
+ * let it rise with the chapter's top edge so it rides up into place. `phoneSy` is where the
+ * chapter itself frames the car on a phone.
+ */
+function riseKeys(panel: string, chapter: string, phoneSy: number): Key[] {
+  return [
+    { at: panel, dy: 0, pose: {} },
+    { at: chapter, dy: -1, pose: { sy: -1 }, phone: { sy: phoneSy - 1 } },
+  ];
+}
 
 /** Each wrap goes on over 9% of the chapter, then holds so the color can be seen. */
 function wrapKeys(): Key[] {

@@ -1693,3 +1693,79 @@
   }
 }
 
+/*
+ * Slide-up panels (src/lib/sheets.ts). Text sections are solid, so the 3D scene never shows
+ * through them. In a .stack a panel stops when its bottom meets the bottom of the screen and
+ * the next panel or car scene slides up over it; the covered panel sinks back and darkens.
+ */
+@layer components {
+  .sheet {
+    position: relative;
+    z-index: 2;
+    background: linear-gradient(180deg, #10151b 0, var(--color-ink) 420px);
+    border-top: 0;
+    border-radius: 32px;
+    box-shadow:
+      0 -28px 60px -24px rgb(0 0 0 / 0.75),
+      inset 0 1px 0 rgb(255 255 255 / 0.08);
+    transform: scale(calc(1 - var(--cover, 0) * 0.05));
+    transform-origin: 50% max(calc(var(--sheet-h, 100svh) - 50svh), 50%);
+  }
+  /* A full screen at least, so a panel reads as a slide and hides the scene while it's up. */
+  .sheet {
+    min-height: 100svh;
+  }
+  .sheet:not(.wall) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .sheet > .wrap {
+    width: 100%;
+  }
+  .sheet::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    background: #000;
+    opacity: calc(var(--cover, 0) * 0.6);
+    pointer-events: none;
+  }
+  .stack > .sheet {
+    position: sticky;
+    top: min(0px, calc(100svh - var(--sheet-h, 100svh)));
+  }
+  /* Behind a stack of panels: solid, so a panel sinking back never shows the scene round it. */
+  .stack-sheets {
+    background: var(--color-ink);
+    border-radius: 32px 32px 0 0;
+  }
+  /* The top edge of a car scene as it slides up over a panel. */
+  .stack > .chapter::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 3;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgb(130 229 229 / 0.55) 30%, rgb(130 229 229 / 0.55) 70%, transparent);
+    pointer-events: none;
+  }
+  @media (max-width: 767px) {
+    .sheet {
+      border-radius: 24px;
+    }
+    .stack-sheets {
+      border-radius: 24px 24px 0 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet {
+      transform: none;
+    }
+  }
+}
+

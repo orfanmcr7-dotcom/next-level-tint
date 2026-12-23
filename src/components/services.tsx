@@ -18,7 +18,7 @@ function ServiceBand({
   children: ReactNode;
 }) {
   return (
-    <section id={`${id}-more`} data-scene={`${id}-more`} className="band" aria-labelledby={`${id}-title`}>
+    <section id={`${id}-more`} data-scene={`${id}-more`} className="band sheet" aria-labelledby={`${id}-title`}>
       <div className="wrap">
         <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div>

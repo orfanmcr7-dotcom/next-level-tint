@@ -3,6 +3,9 @@
 /** The footage pause button, read by the scene each frame. */
 export const reelControl = { paused: false };
 
+/** Set while a solid panel fills the screen (src/lib/sheets.ts): the 3D scene needn't draw. */
+export const stage = { covered: false };
+
 export function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }

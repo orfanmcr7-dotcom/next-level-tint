@@ -1,6 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { Words } from "@/components/words";
+import { scrollToSection } from "@/lib/layout";
 import { studios, tintShades } from "@/content";
 import { getDirector } from "@/three/director";
 import {
@@ -119,7 +120,7 @@ function requestQuote(service: string, note: string) {
   if (notes && !notes.value.includes(note)) notes.value = notes.value.trim() ? `${notes.value.trim()}\n${note}` : note;
   const quote = document.getElementById("quote");
   if (!quote) return;
-  quote.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  scrollToSection(quote, !prefersReducedMotion());
   window.setTimeout(() => (document.querySelector<HTMLInputElement>("#q-name") ?? quote).focus({ preventScroll: true }), prefersReducedMotion() ? 0 : 900);
 }
 

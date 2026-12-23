@@ -49,7 +49,7 @@ import { chapters, shades, work } from "@/content";
 import type { SceneState } from "@/three/director";
 import { REEL, tintFor, vltFor } from "@/three/poses";
 import { GLASS, NO_FILM, PARTS, REGIONS, studio, type GlassId, type PartId, type TintWindow, type WrapLook } from "@/three/studio";
-import { reelControl } from "@/three/support";
+import { reelControl, stage } from "@/three/support";
 import * as G from "@/three/shaders";
 
 /** Linear-light palette. Bronze forge light drifting to deep sapphire; the shop's teal for film. */
@@ -711,6 +711,8 @@ export async function createScene(opts: SceneOptions) {
     const now = performance.now();
     const dt = now - lastNow;
     lastNow = now;
+    // Nothing to draw while a solid panel covers the whole screen.
+    if (stage.covered && ready) return;
 
     if (!reduced && revealStart < 0) revealStart = now;
     const reveal = reduced ? 1 : Math.min(1, (now - revealStart) / 2600);

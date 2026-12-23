@@ -56,8 +56,16 @@ export function watchFly(root: HTMLElement = document.body) {
     });
   };
   watch();
-  // Pick up anything rendered later (a studio panel, the flat reel, a sent quote).
-  const mo = new MutationObserver(watch);
+  // Pick up anything rendered later (a studio panel, the flat reel, a sent quote), once a frame.
+  let pending = false;
+  const mo = new MutationObserver(() => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      watch();
+    });
+  });
   mo.observe(root, { childList: true, subtree: true });
   return () => {
     mo.disconnect();

@@ -3,7 +3,7 @@ import { business, faq, process } from "@/content";
 
 export function Process() {
   return (
-    <section id="process" className="band border-t border-line" aria-labelledby="process-title">
+    <section id="process" className="band sheet" aria-labelledby="process-title">
       <div className="wrap">
         <h2 id="process-title" className="section-title display">
           <Words text={process.title} />
@@ -26,7 +26,7 @@ export function Process() {
 
 export function Faq() {
   return (
-    <section id="faq" className="band border-t border-line" aria-labelledby="faq-title">
+    <section id="faq" className="band sheet" aria-labelledby="faq-title">
       <div className="wrap grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <h2 id="faq-title" className="section-title display">
           <Words text={faq.title} />

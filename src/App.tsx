@@ -25,21 +25,33 @@ export default function App() {
         <Hero />
         <TintChapter />
         <TintStudio />
-        <TintBand />
-        <PpfChapter />
+        {/* Each panel stays put while the next car scene slides up over it (src/lib/sheets.ts). */}
+        <div className="stack">
+          <TintBand />
+          <PpfChapter />
+        </div>
         <PpfStudio />
-        <PpfBand />
-        <WrapChapter />
+        <div className="stack">
+          <PpfBand />
+          <WrapChapter />
+        </div>
         <WrapStudio />
-        <WrapBand />
-        <CoatingChapter />
-        <CoatingBand />
-        <ReelChapter />
-        <FilmWall />
-        <Reviews />
-        <Process />
-        <Faq />
-        <Quote />
+        <div className="stack">
+          <WrapBand />
+          <CoatingChapter />
+        </div>
+        <div className="stack">
+          <CoatingBand />
+          <ReelChapter />
+        </div>
+        {/* From here on, panel over panel. */}
+        <div className="stack stack-sheets">
+          <FilmWall />
+          <Reviews />
+          <Process />
+          <Faq />
+          <Quote />
+        </div>
       </main>
       <Footer />
     </>

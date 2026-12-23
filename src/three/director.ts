@@ -1,3 +1,4 @@
+import { layoutTop } from "@/lib/layout";
 import { CAMERA_KEYS, KEYS, START, STATE_KEYS, type Pose } from "@/three/poses";
 import { stepOrbit, studio, studioPose, type StudioMode } from "@/three/studio";
 
@@ -59,9 +60,8 @@ export function createDirector({ reduced }: { reduced: boolean }) {
     for (const k of KEYS) {
       const el = document.querySelector<HTMLElement>(`[data-scene="${k.at}"]`);
       if (!el) continue;
-      const r = el.getBoundingClientRect();
-      const top = r.top + window.scrollY;
-      const y = top + (k.f ?? 0) * Math.max(0, r.height - vh) + (k.dy ?? 0) * vh;
+      const top = layoutTop(el);
+      const y = top + (k.f ?? 0) * Math.max(0, el.offsetHeight - vh) + (k.dy ?? 0) * vh;
       pose = { ...pose, ...k.pose, ...(phone ? k.phone : undefined) };
       next.push({ y: Math.min(max, Math.max(0, y)), pose: { ...pose } });
     }

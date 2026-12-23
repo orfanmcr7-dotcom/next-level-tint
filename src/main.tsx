@@ -4,6 +4,7 @@ import "./index.css";
 import App from "./App.tsx";
 import { business, footer } from "./content";
 import { watchFly } from "./lib/fly";
+import { watchSheets } from "./lib/sheets";
 
 document.documentElement.classList.add("js");
 
@@ -39,3 +40,5 @@ createRoot(document.getElementById("root")!).render(
 
 // Text and panels swing in from the side as they scroll into view.
 watchFly();
+// Panels slide up over each other and over the car, so the page reads as one screen.
+watchSheets();

@@ -15,7 +15,7 @@ function Stars({ count }: { count: number }) {
 
 export function Reviews() {
   return (
-    <section id="reviews" data-scene="reviews" className="band border-t border-line" aria-labelledby="reviews-title">
+    <section id="reviews" data-scene="reviews" className="band sheet" aria-labelledby="reviews-title">
       <div className="wrap grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <h2 id="reviews-title" className="section-title display">
           <Words text={reviews.title} />

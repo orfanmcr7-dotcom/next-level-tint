@@ -7,7 +7,7 @@ export function FilmWall() {
   const { wall } = work;
   return (
     <>
-      <section className="wall" aria-labelledby="wall-title">
+      <section className="wall sheet" aria-labelledby="wall-title">
         <LoopVideo
           src={wall.src}
           poster={wall.poster}
