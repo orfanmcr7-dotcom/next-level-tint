@@ -64,11 +64,19 @@ export function Footer() {
           © {YEAR} {business.legalName}
         </p>
         <p className="mt-2 max-w-[48rem] text-xs leading-relaxed text-faint">
-          3D car: “Car Concept” by Eric Chadwick, © Darmstadt Graphics Group GmbH, from a public-domain model by Unity Fan, used under{" "}
+          3D car: based on{" "}
+          <a className="underline hover:text-fog" href="https://sketchfab.com/3d-models/suv-car-a8cb5f05f13341af8b1cfc0958f88260">
+            “Suv Car”
+          </a>{" "}
+          by{" "}
+          <a className="underline hover:text-fog" href="https://sketchfab.com/futurealiti">
+            Futurealiti
+          </a>
+          , licensed under{" "}
           <a className="underline hover:text-fog" href="https://creativecommons.org/licenses/by/4.0/">
             CC BY 4.0
           </a>{" "}
-          and modified (logos removed, recolored). Wrap colors are approximations of 3M 2080 Wrap Film; 3M is a trademark of 3M Company.
+          and modified (opening door, window groups, plates, recolored). Wrap colors are approximations of 3M 2080 Wrap Film; 3M is a trademark of 3M Company.
         </p>
       </div>
     </footer>

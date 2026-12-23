@@ -2,7 +2,7 @@
 
 Website for Next Level Tint & Vinyl Aesthetics, a window tint, paint protection film, vinyl wrap and ceramic coating shop in Chantilly, VA.
 
-The whole page scrolls over one 3D scene (Three.js). A concept car sits on a turntable in a dark studio, with forge sparks rising round it and a breathing ribbon of molten light that drifts from bronze to deep sapphire. As you scroll, the camera circles the car through five chapters:
+The whole page scrolls over one 3D scene (Three.js). A detailed SUV, with a full interior, sits on a turntable in a dark studio, with forge sparks rising round it and a breathing ribbon of molten light that drifts from bronze to deep sapphire. As you scroll, the camera circles the car through five chapters:
 
 1. **Window tint**: the driver's door opens, then the camera moves in close on the side glass and the film sweeps on shade by shade (70% to 5%), with a floating tag beside the window showing the shade. At limo it pulls back to show the whole car blacked out.
 2. **PPF**: clear film sweeps over the front end, with labels on the hood, mirrors, fenders and bumper.
@@ -24,7 +24,7 @@ How it fits together:
 - [`src/three/director.ts`](src/three/director.ts): reads the scroll position each frame and eases the scene toward the right keyframe. While a studio is on screen it hands the camera to the studio.
 - [`src/three/studio.ts`](src/three/studio.ts): the studios' shared state, camera framing for each PPF part, and dragging. [`src/components/studio.tsx`](src/components/studio.tsx): the studio panels.
 - [`src/three/scene.ts`](src/three/scene.ts) and [`shaders.ts`](src/three/shaders.ts): the renderer, the car's materials, sky, floor, sparks and footage screens. Loaded after the page is up.
-- [`public/car3d/car.glb`](public/car3d): the car. "Car Concept" by Eric Chadwick, © Darmstadt Graphics Group GmbH, CC BY 4.0 (credited in the footer), with the Khronos logos removed, a Next Level plate added and the file compressed.
+- [`public/car3d/car.glb`](public/car3d): the car. Based on ["Suv Car"](https://sketchfab.com/3d-models/suv-car-a8cb5f05f13341af8b1cfc0958f88260) by [Futurealiti](https://sketchfab.com/futurealiti), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (credited in the footer). Modified: the driver's door cut free so it opens on its hinge, the glass split into windshield, front, rear and back groups for tinting, Next Level plates added, paint recolored, and the file slimmed and compressed.
 
 ## Change the words
 

@@ -62,7 +62,8 @@ const PALETTE = {
   hot: new Color("#ff7a2a"),
 };
 
-const DOOR_OPEN_DEG = 58;
+/** The driver's door swings out on its front hinge, about as far as a real door opens. */
+const DOOR_OPEN_DEG = 62;
 
 /** How each kind of wrap film catches the light: roughness, metalness, clear coat. */
 const FINISH = {
@@ -120,16 +121,16 @@ function lookFor(w: WrapLook): Look {
 
 /** Where the 3D pin for each PPF pick points: a spot on the part, and the way that part faces. */
 const PART_PINS: Record<PartId, [number, number, number, number, number, number]> = {
-  front: [0, 1.0, 1.72, 0, 1, 0.35],
-  bumper: [0, 0.6, 2.13, 0, 0.1, 1],
-  hood: [0, 1.0, 1.72, 0, 1, 0.35],
-  fenders: [1.07, 0.88, 1.32, 1, 0.3, 0.15],
-  mirrors: [1.12, 1.15, 0.2, 1, 0.3, 0.3],
-  headlights: [0.68, 0.83, 1.98, 0.3, 0.1, 1],
-  doors: [1.1, 0.86, -0.12, 1, 0, 0],
-  rockers: [1.1, 0.42, -0.12, 1, -0.1, 0],
-  rear: [0, 0.74, -2.12, 0, 0.1, -1],
-  full: [0, 1.3, -0.1, 0, 1, 0],
+  front: [0, 1.0, 1.55, 0, 1, 0.35],
+  bumper: [0, 0.56, 2.17, 0, 0.1, 1],
+  hood: [0, 1.0, 1.55, 0, 1, 0.35],
+  fenders: [0.9, 0.86, 1.3, 1, 0.3, 0.15],
+  mirrors: [1.0, 1.09, 0.62, 1, 0.3, 0.3],
+  headlights: [0.62, 0.8, 1.98, 0.3, 0.1, 1],
+  doors: [0.91, 0.74, -0.2, 1, 0, 0],
+  rockers: [0.9, 0.39, -0.2, 1, -0.1, 0],
+  rear: [0, 0.52, -2.18, 0, 0.1, -1],
+  full: [0, 1.5, -0.3, 0, 1, 0],
 };
 
 const FOV = { wide: 30, tall: 40 };
@@ -555,11 +556,11 @@ export async function createScene(opts: SceneOptions) {
       mat.clearcoatRoughness = 0.05;
       mat.normalScale.multiplyScalar(0.35);
     }
-    // The model's logo was wired in as a glow on trim, rims and mirrors; with the logo gone, turn that glow off.
+    // Only the lamps and the dashboard glow.
     if (!mat.emissiveMap && !["Headlight", "Brakelight", "Signallight", "Dashboard"].includes(mat.name)) mat.emissive.setRGB(0, 0, 0);
-    if (["Headlight", "Brakelight", "Signallight"].includes(mat.name)) mat.emissiveIntensity *= 0.45;
+    // Daytime running lights, not full beams: enough to glow, not to wash out the shot.
+    if (["Headlight", "Brakelight", "Signallight"].includes(mat.name)) mat.emissiveIntensity = Math.min(mat.emissiveIntensity * 0.45, mat.name === "Brakelight" ? 0.9 : 0.5);
     if (mat.name === "Paint 2 Carmine") mat.color.set("#0c0d10");
-    if (mat.name === "Interior 3 Carmine") mat.color.set("#3a2316");
     if (mat.name === "Brake") {
       mat.color.set(PALETTE.teal);
       mat.roughness = 0.35;
@@ -593,7 +594,8 @@ export async function createScene(opts: SceneOptions) {
 
   const door = car.getObjectByName("BodyDoorLColor1");
   const doorRest = door?.quaternion.clone() ?? new Quaternion();
-  const doorAxis = new Vector3(0, 0, 1);
+  // The door node sits on the hinge line at the door's front edge.
+  const doorAxis = new Vector3(0, 1, 0);
   const doorTurn = new Quaternion();
 
   // PPF zone starts just behind the mirrors.
