@@ -4,6 +4,7 @@ import "./index.css";
 import App from "./App.tsx";
 import { business, footer } from "./content";
 import { watchFly } from "./lib/fly";
+import { watchMusic } from "./lib/music";
 import { watchSheets } from "./lib/sheets";
 
 document.documentElement.classList.add("js");
@@ -42,3 +43,5 @@ createRoot(document.getElementById("root")!).render(
 watchFly();
 // Panels slide up over each other and over the car, so the page reads as one screen.
 watchSheets();
+// Background music starts on the visitor's first tap, click or key press.
+watchMusic();

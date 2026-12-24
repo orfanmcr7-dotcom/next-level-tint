@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { MusicToggle } from "@/components/music-toggle";
 import { business, nav } from "@/content";
 
 export function Logo({ className = "" }: { className?: string }) {
@@ -38,12 +39,13 @@ export function Nav() {
         <a href={business.phoneHref} className="hidden text-[15px] text-fog tabular-nums xl:block">
           {business.phone}
         </a>
-        <a href={nav.cta.href} className="btn btn-accent ml-auto hidden sm:inline-flex lg:ml-0">
+        <MusicToggle className="ml-auto lg:ml-0" />
+        <a href={nav.cta.href} className="btn btn-accent hidden sm:inline-flex">
           {nav.cta.label}
         </a>
         <button
           type="button"
-          className="btn btn-ghost ml-auto sm:ml-0 lg:hidden"
+          className="btn btn-ghost lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-menu"
           onClick={() => setOpen((v) => !v)}
