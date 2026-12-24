@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
+import { CarPhotoCard } from "@/components/car-photo";
 import { studios } from "@/content";
 import { setSky, setVehicle, SKIES, studio, type SkyId, type Vehicle } from "@/three/studio";
 
@@ -143,6 +144,7 @@ export function VehiclePicker({ id }: { id: string }) {
           ))}
         </select>
       </div>
+      {chosen && <CarPhotoCard vehicle={chosen} />}
       <p className="car-note" aria-live="polite">
         {note}
         {chosen && (

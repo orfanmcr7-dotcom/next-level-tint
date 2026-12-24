@@ -102,7 +102,15 @@ export function Footer() {
           <a className="underline hover:text-fog" href="https://vpic.nhtsa.dot.gov/api/">
             NHTSA vPIC
           </a>{" "}
-          database. Wrap colors are screen approximations of each maker's films, and some are estimates. 3M, Avery Dennison, ORAFOL, ORACAL, KPMF, HEXIS, SKINTAC, TeckWrap, Arlon, Fedrigoni, VViViD, Inozetek, Grafityp, Briteline, Rwraps and CARBINS are trademarks of their owners, who don't sponsor or endorse this site.
+          database. Photos of your car come from{" "}
+          <a className="underline hover:text-fog" href="https://commons.wikimedia.org/">
+            Wikimedia Commons
+          </a>
+          , Wikipedia and{" "}
+          <a className="underline hover:text-fog" href="https://openverse.org/">
+            Openverse
+          </a>
+          , under free licenses that allow business use, each credited to its photographer beside it; car makers don't sponsor or endorse them. Wrap colors are screen approximations of each maker's films, and some are estimates. 3M, Avery Dennison, ORAFOL, ORACAL, KPMF, HEXIS, SKINTAC, TeckWrap, Arlon, Fedrigoni, VViViD, Inozetek, Grafityp, Briteline, Rwraps and CARBINS are trademarks of their owners, who don't sponsor or endorse this site.
         </p>
       </div>
     </footer>
