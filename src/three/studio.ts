@@ -52,6 +52,22 @@ export const NO_FILM = 0;
 /** The whole car, for "view entire vehicle" and the wrap studio. */
 export const OVERVIEW: Framing = { az: 38, el: 11, w: 2.75, h: 1.25, tx: 0, ty: 0.7, tz: 0.05 };
 
+/**
+ * The visitor's own car from the year, make and model picker. Body codes come from the vehicle
+ * list (src/vehicles.ts): s sedan, h hatchback or wagon, c coupe or convertible, u SUV,
+ * p pickup, v van, n minivan.
+ */
+export type Vehicle = { year: number; make: string; model: string; body: string };
+/** The stand-in 3D bodies besides the Range Rover, which stands in for SUVs and minivans. */
+export type BodyId = "sedan" | "hatch" | "coupe" | "pickup" | "van";
+const BODY_OF: Record<string, BodyId | null> = { s: "sedan", h: "hatch", c: "coupe", p: "pickup", v: "van", u: null, n: null };
+/** Which body shows a vehicle: null for the Range Rover. */
+export const bodyFor = (v: Vehicle | null): BodyId | null => (v ? (BODY_OF[v.body] ?? null) : null);
+
+/** Backdrops for the studios. "shop" is the scroll film's own molten sky. */
+export const SKIES = ["shop", "galaxy", "night", "aurora", "sunset", "custom"] as const;
+export type SkyId = (typeof SKIES)[number];
+
 /** A film as the scene draws it; `code` is the film's id, unique across brands. */
 export type FilmLook = { code: string; hex: string; flip?: string; effect: string; line: string };
 /** A wrap as the scene draws it: the base film, and a freestyle design laid over it in an accent film. */
@@ -80,6 +96,15 @@ export const studio = {
     /** Shows with the pick; empty for none. */
     text: { value: "", font: "", color: "#ffffff" } as WrapText,
   },
+  /** The visitor's car, shown in the tint and wrap studios on a body of the same shape. */
+  vehicle: null as Vehicle | null,
+  /**
+   * Camera views fitted to the body on screen, written by the scene when it swaps the car;
+   * null while the Range Rover is on, which uses the views above.
+   */
+  views: null as { tint: Record<TintWindow, Framing>; overview: Framing } | null,
+  /** The studios' backdrop, and the visitor's own color for "custom". */
+  sky: { id: "shop" as SkyId, color: "#1d2b4f" },
   /** The visitor's own turn on top of the view: degrees, with a fling that slows down. */
   orbit: { az: 0, el: 0, vAz: 0, dragging: false, touched: 0 },
   /** Bumped on every change, so a still (reduced-motion) scene knows to redraw. */
@@ -150,6 +175,16 @@ export function pickWrap(look: WrapLook) {
   studio.version++;
 }
 
+export function setVehicle(v: Vehicle | null) {
+  studio.vehicle = v;
+  studio.version++;
+}
+
+export function setSky(id: SkyId, color?: string) {
+  studio.sky = { id, color: color ?? studio.sky.color };
+  studio.version++;
+}
+
 export function setWrapText(text: WrapText) {
   studio.wrap.text = text;
   studio.version++;
@@ -165,12 +200,14 @@ export const stacked = () => window.matchMedia("(max-width: 1023px) and (max-asp
 
 /** The camera pose a studio wants right now. */
 export function studioPose(mode: StudioMode) {
+  // The PPF studio always has the Range Rover; the others use views fitted to the car on screen.
+  const views = mode !== "ppf" && studio.views ? studio.views : { tint: TINT_VIEWS, overview: OVERVIEW };
   const f =
     mode === "tint"
-      ? TINT_VIEWS[studio.tint.view === "overview" ? "full" : studio.tint.view]
+      ? views.tint[studio.tint.view === "overview" ? "full" : studio.tint.view]
       : mode === "ppf" && studio.ppf.view !== "overview"
         ? PARTS[studio.ppf.view].view
-        : OVERVIEW;
+        : views.overview;
   const close = f.w < 2;
   const st = stacked();
   // Stacked screens are tall and narrow: give close-ups more room round the part, and let

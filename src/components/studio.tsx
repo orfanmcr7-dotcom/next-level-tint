@@ -1,7 +1,9 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
+import { SkyPicker, VehiclePicker } from "@/components/vehicle-picker";
 import { Words } from "@/components/words";
 import { scrollToSection } from "@/lib/layout";
+import { fillQuoteVehicle } from "@/lib/vehicle";
 import { studios, tintShades } from "@/content";
 import { getDirector } from "@/three/director";
 import {
@@ -110,6 +112,7 @@ function Studio({
             <button type="button" className="hud-btn hud-whole" onClick={() => viewWhole(mode)}>
               {hud.whole}
             </button>
+            <SkyPicker id={`${id}-sky`} />
           </div>
         )}
       </div>
@@ -136,6 +139,7 @@ function Arrow({ dir }: { dir: "left" | "right" }) {
 function requestQuote(service: string, note: string) {
   const box = document.querySelector<HTMLInputElement>(`#quote input[name="services"][value="${service}"]`);
   if (box) box.checked = true;
+  fillQuoteVehicle();
   const notes = document.querySelector<HTMLTextAreaElement>("#q-notes");
   if (notes && !notes.value.includes(note)) notes.value = notes.value.trim() ? `${notes.value.trim()}\n${note}` : note;
   const quote = document.getElementById("quote");
@@ -187,7 +191,8 @@ export function TintStudio() {
 
   return (
     <Studio id={c.id} mode="tint" index={1} kicker={c.kicker} title={c.title} body={c.body} className="studio-tint">
-      <fieldset className="mt-5 min-w-0">
+      <VehiclePicker id="tint-car" />
+      <fieldset className="mt-4 min-w-0">
         <legend className="studio-legend">{c.windowsLabel}</legend>
         <div ref={winRow} className="part-list window-list">
           {c.windows.map((w) => (
@@ -516,6 +521,7 @@ export function WrapStudio() {
 
   return (
     <Studio id={c.id} mode="wrap" index={3} kicker={c.kicker} title={c.title} body={c.body} className="studio-wrap">
+      <VehiclePicker id="wrap-car" />
       <div className="wrap-now">
         <span className="wrap-now-chips" aria-hidden="true">
           <span className="wswatch wrap-now-swatch" data-effect={base.effect} data-line={lineKey(base)} style={swatchStyle(base)} />

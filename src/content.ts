@@ -219,6 +219,35 @@ export const studios = {
     quote: "Get a quote for this wrap",
     noWebgl: "Your browser isn't showing the 3D car, so colors show on the swatch only.",
   },
+  /**
+   * The visitor's own car, in the tint and wrap studios. Every US car, SUV, pickup and van from
+   * 2000 to 2026 (NHTSA's vPIC list, src/vehicles.ts), shown on a 3D car of the same shape.
+   */
+  vehicle: {
+    label: "Your car",
+    year: "Year",
+    make: "Make",
+    model: "Model",
+    loading: "Loading cars…",
+    clear: "Back to the Range Rover",
+    clearSame: "Clear",
+    bodies: { s: "sedan", h: "hatchback", c: "coupe", u: "SUV", p: "pickup", v: "van", n: "SUV" } as Record<string, string>,
+    shownOn: "Shown on our {body}, the same shape as yours. We fit the film to your exact car.",
+    minivan: "Shown on our SUV, the closest shape we have to a minivan. We fit the film to your exact car.",
+    help: "Pick yours to see it on a car shaped like it.",
+  },
+  /** Backdrops behind the car in the studios. */
+  sky: {
+    label: "Background",
+    options: [
+      { id: "shop", name: "Shop light" },
+      { id: "galaxy", name: "Galaxy" },
+      { id: "night", name: "Night sky" },
+      { id: "aurora", name: "Aurora" },
+      { id: "sunset", name: "Sunset" },
+      { id: "custom", name: "Your color" },
+    ],
+  },
   /** Turn controls over the car. */
   hud: { hint: "Drag to turn", hintTouch: "Swipe sideways to turn", left: "Turn the car left", right: "Turn the car right", whole: "View whole car" },
 };

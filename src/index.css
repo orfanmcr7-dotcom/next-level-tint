@@ -886,6 +886,151 @@
     white-space: nowrap;
   }
 
+  /* The visitor's car: year, make and model */
+  .car-pick {
+    margin-top: 16px;
+  }
+  .car-pick .studio-legend {
+    margin-bottom: 8px;
+  }
+  .car-selects {
+    display: grid;
+    grid-template-columns: minmax(78px, 0.7fr) 1fr 1.2fr;
+    gap: 8px;
+  }
+  .car-select {
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    padding: 0 30px 0 12px;
+    border: 1px solid #2a323b;
+    border-radius: 12px;
+    background: rgb(7 9 12 / 0.6)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7.5 10 12.5 15 7.5' fill='none' stroke='%23a0a9b3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      no-repeat right 10px center / 14px;
+    color: var(--color-fog);
+    font-size: 15px;
+    text-overflow: ellipsis;
+    appearance: none;
+    cursor: pointer;
+  }
+  .car-select:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .car-select:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+    border-color: transparent;
+  }
+  .car-select option {
+    background: var(--color-panel);
+    color: var(--color-fog);
+  }
+  .car-note {
+    margin-top: 7px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--color-faint);
+  }
+  .car-note .wrap-clear {
+    margin-left: 0;
+  }
+
+  /* The studios' backdrop picker, on the turn controls */
+  .sky-pick {
+    position: relative;
+  }
+  .sky-btn {
+    margin-left: 2px;
+  }
+  .sky-dot {
+    display: block;
+    width: 22px;
+    height: 22px;
+    flex: none;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+    background: linear-gradient(160deg, #ffb066, #b8692e 40%, #1d3f9e);
+  }
+  .sky-dot[data-sky="galaxy"] {
+    background:
+      radial-gradient(circle at 70% 30%, #fff 0 1px, transparent 1.5px),
+      radial-gradient(circle at 30% 65%, #fff 0 0.8px, transparent 1.3px),
+      radial-gradient(circle at 40% 40%, #9a5ae0, #2a0f5c 55%, #06030f);
+  }
+  .sky-dot[data-sky="night"] {
+    background:
+      radial-gradient(circle at 68% 32%, #f4efe0 0 3px, transparent 3.5px),
+      radial-gradient(circle at 30% 60%, #fff 0 0.8px, transparent 1.3px),
+      linear-gradient(#030712, #13244a);
+  }
+  .sky-dot[data-sky="aurora"] {
+    background: linear-gradient(170deg, #050a1a 15%, #2fe39b 50%, #6a3fd0 75%, #050a1a);
+  }
+  .sky-dot[data-sky="sunset"] {
+    background: linear-gradient(#141840, #6b2350 45%, #e0662a);
+  }
+  .sky-dot[data-sky="custom"] {
+    background: var(--sky);
+  }
+  .sky-pop {
+    position: absolute;
+    right: -6px;
+    bottom: calc(100% + 12px);
+    z-index: 5;
+    width: 236px;
+    padding: 12px;
+    border: 1px solid #2a323b;
+    border-radius: 18px;
+    background: rgb(10 13 17 / 0.94);
+    box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .sky-pop .studio-legend {
+    margin-bottom: 8px;
+  }
+  .sky-list {
+    display: grid;
+    gap: 4px;
+  }
+  .sky-opt {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: 12px;
+    color: var(--color-fog);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .sky-opt:hover {
+    background: rgb(255 255 255 / 0.06);
+  }
+  .sky-opt[aria-pressed="true"],
+  .sky-opt[data-on] {
+    background: rgb(130 229 229 / 0.12);
+    box-shadow: inset 0 0 0 1px rgb(130 229 229 / 0.5);
+  }
+  .sky-opt:focus-visible,
+  .sky-opt:has(.sky-color:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+  .sky-color {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+
   /* PPF parts */
   .part-list {
     display: grid;
@@ -1573,6 +1718,16 @@
       left: 50%;
       transform: translateX(-50%);
     }
+    .sky-pop {
+      top: calc(100% + 12px);
+      bottom: auto;
+    }
+    .car-pick {
+      margin-top: 10px;
+    }
+    .car-note {
+      margin-top: 5px;
+    }
     .part-list {
       display: flex;
       gap: 8px;
@@ -2117,3 +2272,10 @@
   }
 }
 
+
+/* Narrow phones: the turn controls drop their hint so the backdrop button fits. */
+@media (max-width: 430px) {
+  .hud-hint {
+    display: none;
+  }
+}

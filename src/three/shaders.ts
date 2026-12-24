@@ -33,7 +33,11 @@ void main() {
 }
 `;
 
-/** A breathing field of liquid metal with one molten ribbon of light wrapped around the horizon. */
+/**
+ * A breathing field of liquid metal with one molten ribbon of light wrapped around the horizon,
+ * or, in the studios, the visitor's backdrop: 1 galaxy, 2 night sky, 3 aurora, 4 sunset,
+ * 5 their own color, faded in by uSkyMix.
+ */
 export const skyFragment = /* glsl */ `
 uniform float uTime;
 uniform float uHue;
@@ -42,26 +46,36 @@ uniform vec3 uWarm;
 uniform vec3 uWarmHot;
 uniform vec3 uCool;
 uniform vec3 uCoolHot;
+uniform float uSkyMode;
+uniform float uSkyMix;
+uniform vec3 uSkyCol;
 varying vec3 vDir;
 ${NOISE}
-void main() {
-  vec3 d = normalize(vDir);
-  float az = atan(d.x, d.z);
-  float el = asin(clamp(d.y, -1.0, 1.0));
-  float t = uTime;
+/** Stars on a grid of cells round the sky: a share of cells hold one, never smaller than a pixel. */
+float nlStars(vec3 d, float scale, float share, float t) {
+  vec3 p = d * scale;
+  vec3 c = floor(p);
+  float h = nlHash(c);
+  float px = length(fwidth(p));
+  if (h < 1.0 - share) return 0.0;
+  vec3 o = vec3(nlHash(c + 3.1), nlHash(c + 7.7), nlHash(c + 11.3)) * 0.6 + 0.2;
+  float r = length(fract(p) - o);
+  float size = 0.05 + 0.09 * nlHash(c + 5.5);
+  float big = max(size, px * 0.9);
+  float twinkle = 0.7 + 0.3 * sin(t * (0.8 + 2.5 * nlHash(c + 9.1)) + h * 40.0);
+  return smoothstep(big, big * 0.2, r) * (size / big) * twinkle * (0.35 + 0.65 * fract(h * 13.7));
+}
+vec3 nlMolten(vec3 d, float az, float el, float t) {
   float breath = 0.78 + 0.22 * sin(t * 0.85);
-
   // Liquid metal: domain-warped noise that slowly folds over itself.
   vec3 q = d * 2.4 + vec3(0.0, t * 0.025, t * 0.01);
   float warp = nlFbm(q + 1.6 * nlFbm(q * 1.3 + vec3(t * 0.04, 0.0, -t * 0.03)));
-
   // The ribbon: one long undulating band of light around the horizon.
   float curve = 0.16 + 0.2 * sin(az + 0.9) + 0.07 * sin(az * 2.0 - t * 0.06) + (warp - 0.5) * 0.3;
   float dist = el - curve;
   float core = exp(-dist * dist / 0.0016);
   float glow = exp(-dist * dist / 0.03);
   float halo = exp(-dist * dist / 0.25);
-
   vec3 base = mix(uWarm, uCool, uHue);
   vec3 hot = mix(uWarmHot, uCoolHot, uHue);
   vec3 col = vec3(0.004, 0.0045, 0.006);
@@ -71,8 +85,78 @@ void main() {
   // Molten sheen in the metal itself, strongest near the ribbon.
   float sheen = smoothstep(0.6, 0.85, warp) * (0.15 + halo);
   col += base * sheen * 0.05 * breath;
+  return col;
+}
+// The studio cameras look a little down at the car, so only a strip of sky from just under the
+// horizon to a few degrees over it is ever on screen. The backdrops are drawn against e, which
+// stretches that strip to 0-1: 0 where the floor fades out, 1 at the top of a tall phone screen.
+vec3 nlNight(vec3 d, float e, float t, float stars) {
+  vec3 col = mix(vec3(0.03, 0.05, 0.11), vec3(0.003, 0.006, 0.02), smoothstep(0.0, 1.1, e));
+  col += vec3(0.05, 0.065, 0.11) * exp(-max(e, 0.0) * 6.0);
+  float s = nlStars(d, 170.0, 0.12, t) * 1.3 + nlStars(d, 400.0, 0.14, t) * 0.5;
+  return col + vec3(0.9, 0.93, 1.0) * s * smoothstep(0.05, 0.35, e) * 1.5 * stars;
+}
+vec3 nlBackdrop(vec3 d, float az, float el, float t) {
+  float e = (el + 0.14) * 3.0;
+  if (uSkyMode < 1.5) {
+    // Galaxy: the Milky Way rising and falling along the horizon, violet and blue nebula round
+    // it, dark dust lanes through it, and two layers of stars.
+    float bandC = 0.55 + 0.32 * sin(az * 1.0 + 0.6) + 0.1 * sin(az * 3.0);
+    float band = exp(-pow((e - bandC) / 0.32, 2.0));
+    float n = nlFbm(d * 1.8 + vec3(t * 0.004, 0.0, 0.0));
+    float n2 = nlFbm(d * 4.2 - 4.0);
+    float n3 = nlFbm(d * 9.0 + 2.0);
+    vec3 col = vec3(0.006, 0.004, 0.016);
+    col += mix(vec3(0.3, 0.06, 0.55), vec3(0.04, 0.2, 0.62), smoothstep(0.35, 0.7, n2)) * smoothstep(0.38, 0.78, n) * (0.3 + 0.7 * band) * 0.45;
+    col += vec3(0.85, 0.22, 0.6) * pow(smoothstep(0.5, 0.85, n2), 2.0) * (0.2 + band) * 0.28;
+    col += vec3(0.95, 0.85, 1.0) * band * (0.06 + 0.18 * smoothstep(0.3, 0.75, n3));
+    col *= 1.0 - 0.75 * band * smoothstep(0.52, 0.68, n3);
+    float s = nlStars(d, 170.0, 0.1, t) * 1.4 + nlStars(d, 380.0, 0.08 + 0.3 * band, t) * 0.55;
+    return col + vec3(0.85, 0.9, 1.0) * s * 1.6 * smoothstep(-0.1, 0.2, e);
+  }
+  if (uSkyMode < 2.5) {
+    // Night sky, with a moon low over the far side of the turntable, just right of the car.
+    vec3 col = nlNight(d, e, t, 1.0);
+    vec3 md = normalize(vec3(-0.407, 0.035, -0.914));
+    float m = dot(d, md);
+    float disc = smoothstep(0.99972, 0.99979, m);
+    float face = 0.82 + 0.25 * nlFbm(d * 160.0) - 0.12 * smoothstep(0.55, 0.75, nlFbm(d * 60.0 + 3.0));
+    return col * (1.0 - disc) + vec3(1.0, 0.96, 0.88) * disc * face * 2.2 + vec3(0.22, 0.28, 0.42) * pow(max(m, 0.0), 900.0) * 0.6;
+  }
+  if (uSkyMode < 3.5) {
+    // Aurora: folds of green light with a sharp lower hem, fine rays rising from it and
+    // fading to violet at the top, drifting over a night sky.
+    vec3 col = nlNight(d, e, t, 0.8);
+    float hem = 0.22 + 0.14 * sin(az * 2.0 + t * 0.05) + 0.16 * (nlFbm(vec3(az * 2.5, t * 0.03, 0.0)) - 0.5);
+    float up = e - hem;
+    float glow = smoothstep(-0.03, 0.03, up) * exp(-max(up, 0.0) * 2.4);
+    float rays = 0.45 + 0.55 * nlNoise(vec3(az * 70.0, t * 0.15, up * 1.5));
+    float folds = smoothstep(0.25, 0.75, nlFbm(vec3(az * 4.0, t * 0.04, 3.0)));
+    vec3 tone = mix(vec3(0.1, 0.95, 0.5), vec3(0.08, 0.6, 0.75), smoothstep(0.05, 0.3, up));
+    tone = mix(tone, vec3(0.5, 0.18, 0.75), smoothstep(0.25, 0.7, up));
+    return col + tone * glow * rays * folds * 0.5;
+  }
+  if (uSkyMode < 4.5) {
+    // Sunset: an orange horizon through pink to deep blue at the top, the sun just gone down
+    // left of the car, the first stars out.
+    vec3 col = mix(vec3(0.85, 0.3, 0.08), vec3(0.45, 0.1, 0.32), smoothstep(0.05, 0.55, e));
+    col = mix(col, vec3(0.03, 0.035, 0.12), smoothstep(0.45, 1.2, e)) * 0.45;
+    float sun = max(dot(d, normalize(vec3(-0.83, -0.06, -0.56))), 0.0);
+    col += vec3(1.0, 0.45, 0.12) * (pow(sun, 60.0) * 0.8 + pow(sun, 8.0) * 0.12);
+    return col + vec3(0.9, 0.9, 1.0) * nlStars(d, 170.0, 0.07, t) * smoothstep(0.6, 1.0, e);
+  }
+  // The visitor's color: brightest at the horizon, falling off toward the top.
+  return uSkyCol * mix(1.0, 0.35, smoothstep(0.0, 1.2, e)) * (0.6 + 0.4 * exp(-abs(e) * 3.0));
+}
+void main() {
+  vec3 d = normalize(vDir);
+  float az = atan(d.x, d.z);
+  float el = asin(clamp(d.y, -1.0, 1.0));
+  vec3 col = vec3(0.0);
+  if (uSkyMix < 0.999) col = nlMolten(d, az, el, uTime);
+  if (uSkyMix > 0.001) col = mix(col, nlBackdrop(d, az, el, uTime), uSkyMix);
   // Darker toward the zenith and under the floor.
-  col *= smoothstep(1.45, 0.1, el) * smoothstep(-0.35, 0.02, el) * 0.95 + 0.05;
+  col *= mix(smoothstep(1.45, 0.1, el) * smoothstep(-0.35, 0.02, el), smoothstep(-0.5, -0.12, el), uSkyMix) * 0.95 + 0.05;
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -92,10 +176,12 @@ uniform float uTime;
 uniform float uHue;
 uniform vec3 uWarm;
 uniform vec3 uCool;
+uniform float uSkyMix;
+uniform vec3 uFloorCol;
 varying vec3 vP;
 void main() {
   float r = length(vP.xz);
-  vec3 base = mix(uWarm, uCool, uHue);
+  vec3 base = mix(mix(uWarm, uCool, uHue), uFloorCol, uSkyMix);
   float breath = 0.8 + 0.2 * sin(uTime * 0.85);
   vec3 col = vec3(0.006, 0.0065, 0.008);
   // A pool of forge light under the car.
@@ -181,9 +267,26 @@ uniform vec3 uPartC;
 // 4 and 5 the paint and trim on the mirror caps.
 uniform float uCabin;
 uniform float uKind;
+// Every pattern below is laid out on the Range Rover. Another body maps its points onto the
+// Range Rover first: across by half-width, up through the bottom of the side glass to the roof,
+// and along through the back and front ends of the side glass to the bumpers. Identity on the
+// Range Rover itself.
+uniform vec2 uMapX;
+uniform vec4 uMapY;
+uniform vec4 uMapZ;
+uniform vec4 uMapZR;
 ${NOISE}
 float nlBand(float v, float a, float b, float s) {
   return smoothstep(a - s, a + s, v) * (1.0 - smoothstep(b - s, b + s, v));
+}
+float nlKnots(float v, vec4 a, vec4 b) {
+  if (v < a.y) return b.x + (v - a.x) * (b.y - b.x) / max(a.y - a.x, 1e-3);
+  if (v < a.z) return b.y + (v - a.y) * (b.z - b.y) / max(a.z - a.y, 1e-3);
+  return b.z + (v - a.z) * (b.w - b.z) / max(a.w - a.z, 1e-3);
+}
+vec3 nlRR(vec3 p) {
+  float y = p.y < uMapY.x ? p.y * uMapY.z / max(uMapY.x, 1e-3) : uMapY.z + (p.y - uMapY.x) * (uMapY.w - uMapY.z) / max(uMapY.y - uMapY.x, 1e-3);
+  return vec3(p.x * uMapX.y / max(uMapX.x, 1e-3), y, nlKnots(p.z, uMapZ, uMapZR));
 }
 /**
  * Where each PPF part is on the Range Rover, in metres as the scene places it (x across, y up,
@@ -244,8 +347,9 @@ if (uPartC.y > 0.001 && uKind > 0.5) {
 // glass and each darker film hides more of them.
 if (uCabin > 0.001 && uKind < 0.5) {
   vec3 nlCW = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz);
-  float nlIn = (1.0 - smoothstep(0.66, 0.74, abs(vNlPos.x))) * nlBand(vNlPos.y, 0.33, 1.5, 0.06) * nlBand(vNlPos.z, -1.95, 0.95, 0.08);
-  vec3 nlL = normalize(vec3(0.0, 1.45, -0.4) - vNlPos);
+  vec3 nlCP = nlRR(vNlPos);
+  float nlIn = (1.0 - smoothstep(0.66, 0.74, abs(nlCP.x))) * nlBand(nlCP.y, 0.33, 1.5, 0.06) * nlBand(nlCP.z, -1.95, 0.95, 0.08);
+  vec3 nlL = normalize(vec3(0.0, 1.45, -0.4) - nlCP);
   float nlLit = 0.25 + 0.75 * max(dot(nlCW, nlL), 0.0);
   // Soft cap, so chrome handles and pale trim glow like the seats rather than blowing out.
   vec3 nlLift = diffuseColor.rgb * 3.4;
@@ -437,7 +541,8 @@ float nlWrapped = 1.0 - smoothstep(nlWrapEdge - 0.03, nlWrapEdge + 0.03, vNlPos.
 // double-sided), so flip by the side being drawn, as three.js does for lighting.
 vec3 nlNW = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz) * (gl_FrontFacing ? 1.0 : -1.0);
 float nlDes = nlWrapped > 0.5 ? uDesB : uDesA;
-float nlAcc = nlDes > 0.5 ? nlDesign(nlDes, vNlPos, nlNW) : 0.0;
+vec3 nlP = nlRR(vNlPos);
+float nlAcc = nlDes > 0.5 ? nlDesign(nlDes, nlP, nlNW) : 0.0;
 vec3 nlFin = mix(mix(uFinA, uAccFinA, nlAcc), mix(uFinB, uAccFinB, nlAcc), nlWrapped);
 
 float nlTex = nlAcc > 0.5 ? (nlWrapped > 0.5 ? uAccTexB : uAccTexA) : (nlWrapped > 0.5 ? uTexB : uTexA);
@@ -525,8 +630,8 @@ vec3 nlAccCol = mix(mix(uAccA, uAccFlipA, nlShift), mix(uAccB, uAccFlipB, nlShif
 diffuseColor.rgb = mix(nlBaseCol, nlAccCol, nlAcc) * nlShade;
 // The visitor's name, on the doors of both sides, reading front to back on each.
 if (uTextOn > 0.001) {
-  float nlZt = (vNlPos.z - uTextBox.x) / (uTextBox.y - uTextBox.x);
-  vec2 nlTuv = vec2(vNlPos.x > 0.0 ? 1.0 - nlZt : nlZt, (vNlPos.y - uTextBox.z) / (uTextBox.w - uTextBox.z));
+  float nlZt = (nlP.z - uTextBox.x) / (uTextBox.y - uTextBox.x);
+  vec2 nlTuv = vec2(vNlPos.x > 0.0 ? 1.0 - nlZt : nlZt, (nlP.y - uTextBox.z) / (uTextBox.w - uTextBox.z));
   float nlIn = step(0.0, nlTuv.x) * step(nlTuv.x, 1.0) * step(0.0, nlTuv.y) * step(nlTuv.y, 1.0);
   float nlBody = step(0.5, uKind) * step(uKind, 1.5);
   float nlTa = texture2D(uText, clamp(nlTuv, 0.0, 1.0)).a * nlIn * nlBody * smoothstep(0.55, 0.75, abs(nlNW.x)) * uTextOn;

@@ -49,7 +49,24 @@ import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
 import { chapters, shades, work } from "@/content";
 import type { SceneState } from "@/three/director";
 import { REEL, tintFor, vltFor } from "@/three/poses";
-import { GLASS, NO_FILM, PARTS, REGIONS, studio, type FilmLook, type GlassId, type PartId, type TintWindow, type WrapLook } from "@/three/studio";
+import {
+  bodyFor,
+  GLASS,
+  NO_FILM,
+  OVERVIEW,
+  PARTS,
+  REGIONS,
+  studio,
+  TINT_VIEWS,
+  type BodyId,
+  type FilmLook,
+  type Framing,
+  type GlassId,
+  type PartId,
+  type SkyId,
+  type TintWindow,
+  type WrapLook,
+} from "@/three/studio";
 import { reelControl, stage } from "@/three/support";
 import * as G from "@/three/shaders";
 
@@ -205,6 +222,39 @@ const PART_PINS: Record<PartId, [number, number, number, number, number, number]
 };
 
 const FOV = { wide: 30, tall: 40 };
+
+/** The studios' backdrops as the sky shader numbers them, and the glow each lays on the floor. */
+const SKY_MODE: Record<SkyId, number> = { shop: 0, galaxy: 1, night: 2, aurora: 3, sunset: 4, custom: 5 };
+const FLOOR_GLOW: Partial<Record<SkyId, Color>> = {
+  galaxy: new Color("#5a2ea6"),
+  night: new Color("#24407a"),
+  aurora: new Color("#12866a"),
+  sunset: new Color("#b4521e"),
+};
+
+/** A value carried through four ascending knots onto four others, straight between them. */
+function knots(v: number, a: number[], b: number[]) {
+  const seg = (i: number) => b[i] + ((v - a[i]) * (b[i + 1] - b[i])) / Math.max(1e-3, a[i + 1] - a[i]);
+  return v < a[1] ? seg(0) : v < a[2] ? seg(1) : seg(2);
+}
+/** A car as the studios use it: where it sits, its glass, and how it lines up with the Range Rover. */
+type Body = {
+  id: BodyId | null;
+  root: Object3D;
+  box: Box3;
+  glassBox: Record<GlassId, Box3>;
+  sweep: Record<GlassId, [Vector3, Vector3]>;
+  tagAt: Record<GlassId, [Vector3, Vector3]>;
+  sideSplit: number;
+  /** Half-width, bottom of the side glass, roof, and along the car: tail, back and front of the side glass, nose. */
+  half: number;
+  belt: number;
+  top: number;
+  zk: number[];
+  /** How strongly the tint studio's cabin light shows the seats: the pale interiors need less. */
+  cabin: number;
+};
+const CABIN: Record<BodyId, number> = { sedan: 0.55, hatch: 0.85, coupe: 0.85, pickup: 0.45, van: 0.5 };
 
 export type LabelPoint = {
   x: number;
@@ -465,6 +515,9 @@ export async function createScene(opts: SceneOptions) {
         uWarmHot: { value: PALETTE.warmHot },
         uCool: { value: PALETTE.cool },
         uCoolHot: { value: PALETTE.coolHot },
+        uSkyMode: { value: 0 },
+        uSkyMix: { value: 0 },
+        uSkyCol: { value: new Color(studio.sky.color) },
       },
     }),
   );
@@ -480,7 +533,14 @@ export async function createScene(opts: SceneOptions) {
       fragmentShader: G.floorFragment,
       transparent: true,
       depthWrite: false,
-      uniforms: { uTime: { value: 0 }, uHue: { value: 0 }, uWarm: { value: PALETTE.warm }, uCool: { value: PALETTE.cool } },
+      uniforms: {
+        uTime: { value: 0 },
+        uHue: { value: 0 },
+        uWarm: { value: PALETTE.warm },
+        uCool: { value: PALETTE.cool },
+        uSkyMix: { value: 0 },
+        uFloorCol: { value: new Color() },
+      },
     }),
   );
   floor.renderOrder = -1;
@@ -513,6 +573,11 @@ export async function createScene(opts: SceneOptions) {
     uPartA: { value: new Vector4() },
     uPartB: { value: new Vector4() },
     uPartC: { value: new Vector3(0, 0, 9) },
+    // Lines another body up with the Range Rover the patterns are drawn on (see nlRR).
+    uMapX: { value: new Vector2(1, 1) },
+    uMapY: { value: new Vector4(1, 2, 1, 2) },
+    uMapZ: { value: new Vector4(-3, -1, 1, 3) },
+    uMapZR: { value: new Vector4(-3, -1, 1, 3) },
   };
   const textCanvasEl = textCanvas();
   const textTexture = new CanvasTexture(textCanvasEl);
@@ -602,7 +667,7 @@ export async function createScene(opts: SceneOptions) {
     };
     patch(m, false, 0, u);
     // How the film on this window is moving: following the scroll, or a timed sweep to a pick.
-    return { m, u, meshes: [] as Mesh[], timed: false, goal: -1, start: 0, a: 0, b: 0, w: 1 };
+    return { m, u, timed: false, goal: -1, start: 0, a: 0, b: 0, w: 1 };
   };
   const glass: Record<GlassId, ReturnType<typeof glassMat>> = {
     windshield: glassMat(0.22, 1.6),
@@ -619,66 +684,185 @@ export async function createScene(opts: SceneOptions) {
     BodyWindowsRearSides: "rear",
     BodyRearwindow: "back",
   };
+  const glassOf = (name: string) => GLASS_OF[name] ?? GLASS_OF[Object.keys(GLASS_OF).find((k) => name.startsWith(k)) ?? ""] ?? "windshield";
   const patched = new Set<Material>();
-  const mirrorCaps: Mesh[] = [];
-  car.traverse((o) => {
-    if (!(o instanceof Mesh)) return;
-    if (/Mirror/.test(o.name) && /^Paint [12] Carmine$/.test((o.material as Material).name)) mirrorCaps.push(o);
-    o.layers.enable(1);
-    const mat = o.material as MeshStandardMaterial;
-    if (mat.name === "Glass") {
-      const g = glass[GLASS_OF[o.name] ?? "windshield"];
-      g.meshes.push(o);
-      o.material = g.m;
-      o.renderOrder = 2;
-      o.layers.disable(1);
-      return;
+  /** Patch a car's materials onto the shared shaders, set it on the floor and measure its glass. */
+  const prepare = (root: Object3D, id: BodyId | null): Body => {
+    const groups: Record<GlassId, Mesh[]> = { windshield: [], front: [], rear: [], back: [] };
+    const mirrorCaps: Mesh[] = [];
+    root.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      if (/Mirror/.test(o.name) && /^Paint [12] Carmine$/.test((o.material as Material).name)) mirrorCaps.push(o);
+      o.layers.enable(1);
+      const mat = o.material as MeshStandardMaterial;
+      // The shaders read the surface normal: give any part modelled without normals smooth ones.
+      if (!o.geometry.attributes.normal) {
+        o.geometry.computeVertexNormals();
+        mat.flatShading = false;
+      }
+      if (mat.name === "Glass") {
+        const g = glassOf(o.name);
+        groups[g].push(o);
+        o.material = glass[g].m;
+        o.renderOrder = 2;
+        o.layers.disable(1);
+        return;
+      }
+      if (patched.has(mat)) return;
+      patched.add(mat);
+      const paint = mat.name === "Paint 1 Carmine";
+      if (paint && mat instanceof MeshPhysicalMaterial) {
+        mat.metalness = 1;
+        mat.roughness = 0.24;
+        mat.clearcoat = 1;
+        mat.clearcoatRoughness = 0.05;
+        mat.normalScale.multiplyScalar(0.35);
+      }
+      // Only the lamps and the dashboard glow.
+      if (!mat.emissiveMap && !["Headlight", "Brakelight", "Signallight", "Dashboard"].includes(mat.name)) mat.emissive?.setRGB(0, 0, 0);
+      // Daytime running lights, not full beams: enough to glow, not to wash out the shot.
+      if (["Headlight", "Brakelight", "Signallight"].includes(mat.name)) mat.emissiveIntensity = Math.min(mat.emissiveIntensity * 0.45, mat.name === "Brakelight" ? 0.9 : 0.5);
+      if (mat.name === "Paint 2 Carmine") mat.color.set("#0c0d10");
+      if (mat.name === "Brake") {
+        mat.color.set(PALETTE.teal);
+        mat.roughness = 0.35;
+      }
+      const kind = paint ? 1 : mat.name === "Paint 2 Carmine" ? 2 : mat.name === "Headlight" ? 3 : 0;
+      patch(mat, paint, kind);
+    });
+    // The mirror caps share the body's paint; give them their own copy so the PPF studio can pick them out.
+    const capCopies = new Map<Material, Material>();
+    for (const o of mirrorCaps) {
+      const src = o.material as MeshStandardMaterial;
+      let copy = capCopies.get(src);
+      if (!copy) {
+        const paint = src.name === "Paint 1 Carmine";
+        copy = src.clone();
+        patch(copy, paint, paint ? 4 : 5);
+        capCopies.set(src, copy);
+      }
+      o.material = copy;
     }
-    if (patched.has(mat)) return;
-    patched.add(mat);
-    const paint = mat.name === "Paint 1 Carmine";
-    if (paint && mat instanceof MeshPhysicalMaterial) {
-      mat.metalness = 1;
-      mat.roughness = 0.24;
-      mat.clearcoat = 1;
-      mat.clearcoatRoughness = 0.05;
-      mat.normalScale.multiplyScalar(0.35);
-    }
-    // Only the lamps and the dashboard glow.
-    if (!mat.emissiveMap && !["Headlight", "Brakelight", "Signallight", "Dashboard"].includes(mat.name)) mat.emissive.setRGB(0, 0, 0);
-    // Daytime running lights, not full beams: enough to glow, not to wash out the shot.
-    if (["Headlight", "Brakelight", "Signallight"].includes(mat.name)) mat.emissiveIntensity = Math.min(mat.emissiveIntensity * 0.45, mat.name === "Brakelight" ? 0.9 : 0.5);
-    if (mat.name === "Paint 2 Carmine") mat.color.set("#0c0d10");
-    if (mat.name === "Brake") {
-      mat.color.set(PALETTE.teal);
-      mat.roughness = 0.35;
-    }
-    const kind = paint ? 1 : mat.name === "Paint 2 Carmine" ? 2 : mat.name === "Headlight" ? 3 : 0;
-    patch(mat, paint, kind);
-  });
-  // The mirror caps share the body's paint; give them their own copy so the PPF studio can pick them out.
-  const capCopies = new Map<Material, Material>();
-  for (const o of mirrorCaps) {
-    const src = o.material as MeshStandardMaterial;
-    let copy = capCopies.get(src);
-    if (!copy) {
-      const paint = src.name === "Paint 1 Carmine";
-      copy = src.clone();
-      patch(copy, paint, paint ? 4 : 5);
-      capCopies.set(src, copy);
-    }
-    o.material = copy;
-  }
 
-  // Sit it on the floor, centred.
-  const box = new Box3().setFromObject(car);
-  const centre = box.getCenter(new Vector3());
-  car.position.set(-centre.x, -box.min.y, -centre.z);
+    // Sit it on the floor, centred.
+    const box = new Box3().setFromObject(root);
+    const centre = box.getCenter(new Vector3());
+    root.position.set(root.position.x - centre.x, root.position.y - box.min.y, root.position.z - centre.z);
+    root.updateMatrixWorld(true);
+    box.setFromObject(root);
+
+    // Film sweeps: the windshield and back glass from the roof down, the side windows front to
+    // back. Each tag sits on the top edge of its glass, on the driver's side.
+    const glassBox = {} as Record<GlassId, Box3>;
+    const sweep = {} as Record<GlassId, [Vector3, Vector3]>;
+    for (const g of GLASS) {
+      const b = new Box3();
+      for (const m of groups[g]) b.expandByObject(m);
+      if (b.isEmpty()) b.setFromCenterAndSize(new Vector3(0, box.max.y * 0.8, 0), new Vector3(0.2, 0.2, 0.2));
+      glassBox[g] = b;
+      const len = Math.max(0.05, b.max.z - b.min.z);
+      sweep[g] = g === "windshield" ? [new Vector3(0, 0, b.min.z), new Vector3(0, 0, 1 / len)] : [new Vector3(0, 0, b.max.z), new Vector3(0, 0, -1 / len)];
+    }
+    const centreOf = (b: Box3) => b.getCenter(new Vector3());
+    return {
+      id,
+      root,
+      box,
+      glassBox,
+      sweep,
+      // Along the side of the car the scroll film lays the front and rear side windows as one run.
+      sideSplit: (glassBox.front.max.z - glassBox.front.min.z) / Math.max(0.1, glassBox.front.max.z - glassBox.rear.min.z),
+      tagAt: {
+        windshield: [centreOf(glassBox.windshield), new Vector3(0, 0.62, 0.78).normalize()],
+        front: [new Vector3(glassBox.front.max.x, glassBox.front.max.y - 0.02, centreOf(glassBox.front).z), new Vector3(1, 0.12, 0).normalize()],
+        rear: [new Vector3(glassBox.rear.max.x, glassBox.rear.max.y - 0.02, centreOf(glassBox.rear).z), new Vector3(1, 0.12, 0).normalize()],
+        back: [new Vector3(0, glassBox.back.max.y - 0.03, centreOf(glassBox.back).z + 0.15), new Vector3(0, 0.62, -0.78).normalize()],
+      },
+      half: Math.max(0.3, (box.max.x - box.min.x) / 2),
+      belt: Math.max(0.3, glassBox.front.min.y),
+      top: box.max.y,
+      zk: [box.min.z, Math.min(glassBox.rear.min.z, glassBox.front.min.z), Math.max(glassBox.front.max.z, glassBox.rear.max.z), box.max.z],
+      cabin: id ? CABIN[id] : 1,
+    };
+  };
+  const main = prepare(car, null);
   scene.add(car);
-  car.updateMatrixWorld(true);
-  box.setFromObject(car);
-  shared.uY.value.set(box.min.y, box.max.y);
-  paintU.uZ.value.set(box.min.z, box.max.z);
+  let active = main;
+
+  /** Camera views for another body: the Range Rover's, carried onto its shape and size. */
+  const viewsFor = (b: Body) => {
+    const ratio = (x: number, y: number) => Math.min(1.8, Math.max(0.6, x / Math.max(0.05, y)));
+    const size = (bx: Box3) => bx.getSize(new Vector3());
+    const yTo = (y: number) => (y < main.belt ? (y * b.belt) / main.belt : b.belt + ((y - main.belt) * (b.top - b.belt)) / Math.max(0.05, main.top - main.belt));
+    const fit = (f: Framing, kw: number, kh = kw): Framing => ({
+      ...f,
+      w: f.w * kw,
+      h: f.h * kh,
+      tx: (f.tx * b.half) / main.half,
+      ty: yTo(f.ty),
+      tz: knots(f.tz, main.zk, b.zk),
+    });
+    const g = b.glassBox;
+    const r = main.glassBox;
+    const kw = ratio(size(b.box).z, size(main.box).z);
+    const kh = ratio(size(b.box).y, size(main.box).y);
+    return {
+      tint: {
+        windshield: fit(TINT_VIEWS.windshield, ratio(size(g.windshield).x, size(r.windshield).x)),
+        front: fit(TINT_VIEWS.front, ratio(size(g.front).z, size(r.front).z)),
+        rear: fit(TINT_VIEWS.rear, ratio(size(g.rear).z, size(r.rear).z)),
+        back: fit(TINT_VIEWS.back, ratio(size(g.back).x, size(r.back).x)),
+        full: fit(TINT_VIEWS.full, kw, kh),
+      },
+      overview: fit(OVERVIEW, kw, kh),
+    };
+  };
+
+  /** Put a body on the turntable: the others hide, and every shader and camera view follows it. */
+  const activate = (b: Body) => {
+    main.root.visible = b === main;
+    for (const x of bodies.values()) if (typeof x === "object" && "root" in x) x.root.visible = x === b;
+    active = b;
+    shared.uY.value.set(b.box.min.y, b.box.max.y);
+    paintU.uZ.value.set(b.box.min.z, b.box.max.z);
+    for (const g of GLASS) {
+      glass[g].u.uSweepO.value.copy(b.sweep[g][0]);
+      glass[g].u.uSweepD.value.copy(b.sweep[g][1]);
+    }
+    shared.uMapX.value.set(b.half, main.half);
+    shared.uMapY.value.set(b.belt, b.top, main.belt, main.top);
+    shared.uMapZ.value.fromArray(b.zk);
+    shared.uMapZR.value.fromArray(main.zk);
+    studio.views = b === main ? null : viewsFor(b);
+    b.root.updateMatrixWorld(true);
+    shadow.bake(scene);
+    studio.version++;
+  };
+
+  // The other bodies load when the visitor picks a car of that shape.
+  const bodies = new Map<BodyId, Body | "loading" | "failed">();
+  const bodyBase = new URL(opts.modelUrl, document.baseURI);
+  const loadBody = (id: BodyId) => {
+    if (bodies.has(id)) return;
+    bodies.set(id, "loading");
+    loader.loadAsync(new URL(`bodies/${id}.glb`, bodyBase).href).then(
+      async (g) => {
+        const b = prepare(g.scene, id);
+        scene.add(b.root);
+        // Build its shaders now, so it doesn't stall the frame it first appears in.
+        try {
+          await renderer.compileAsync(b.root, camera, scene);
+        } catch {
+          // Compiling on first draw is fine too.
+        }
+        b.root.visible = active === b;
+        bodies.set(id, b);
+        studio.version++;
+      },
+      () => bodies.set(id, "failed"),
+    );
+  };
+  activate(main);
 
   const door = car.getObjectByName("BodyDoorLColor1");
   const doorRest = door?.quaternion.clone() ?? new Quaternion();
@@ -698,7 +882,7 @@ export async function createScene(opts: SceneOptions) {
     hood: hoodBox ? new Vector3(0, hoodBox.max.y - 0.02, hoodBox.getCenter(new Vector3()).z + 0.1) : new Vector3(0, 0.95, 1.5),
     mirrors: mirrorBox ? mirrorBox.getCenter(new Vector3()).add(new Vector3(0.05, 0.05, 0)) : new Vector3(1.0, 1.0, 0.9),
     fenders: wheelBox ? new Vector3(wheelBox.max.x - 0.06, wheelBox.max.y + 0.06, wheelBox.getCenter(new Vector3()).z) : new Vector3(1, 0.8, 1.5),
-    bumper: new Vector3(0.42, 0.62, box.max.z - 0.1),
+    bumper: new Vector3(0.42, 0.62, main.box.max.z - 0.1),
   };
   const sideNormal: Record<string, Vector3> = {
     hood: new Vector3(0, 1, 0.4).normalize(),
@@ -707,31 +891,6 @@ export async function createScene(opts: SceneOptions) {
     bumper: new Vector3(0, 0.1, 1).normalize(),
   };
 
-  // Film sweeps: the windshield and back glass from the roof down, the side windows front to
-  // back. Each tag sits on the top edge of its glass, on the driver's side.
-  const glassBox: Record<GlassId, Box3> = {} as Record<GlassId, Box3>;
-  for (const g of GLASS) {
-    const b = new Box3();
-    for (const m of glass[g].meshes) b.expandByObject(m);
-    glassBox[g] = b;
-    const u = glass[g].u;
-    const len = Math.max(0.05, b.max.z - b.min.z);
-    if (g === "windshield") {
-      u.uSweepO.value.set(0, 0, b.min.z);
-      u.uSweepD.value.set(0, 0, 1 / len);
-    } else {
-      u.uSweepO.value.set(0, 0, b.max.z);
-      u.uSweepD.value.set(0, 0, -1 / len);
-    }
-  }
-  // Along the side of the car the scroll film lays the front and rear side windows as one run.
-  const sideSplit = (glassBox.front.max.z - glassBox.front.min.z) / Math.max(0.1, glassBox.front.max.z - glassBox.rear.min.z);
-  const tagAt: Record<GlassId, [Vector3, Vector3]> = {
-    windshield: [glassBox.windshield.getCenter(new Vector3()), new Vector3(0, 0.62, 0.78).normalize()],
-    front: [new Vector3(glassBox.front.max.x, glassBox.front.max.y - 0.02, glassBox.front.getCenter(new Vector3()).z), new Vector3(1, 0.12, 0).normalize()],
-    rear: [new Vector3(glassBox.rear.max.x, glassBox.rear.max.y - 0.02, glassBox.rear.getCenter(new Vector3()).z), new Vector3(1, 0.12, 0).normalize()],
-    back: [new Vector3(0, glassBox.back.max.y - 0.03, glassBox.back.getCenter(new Vector3()).z + 0.15), new Vector3(0, 0.62, -0.78).normalize()],
-  };
   // The scroll film's shades, factory glass first.
   const CHAPTER_LEVELS = [0, ...shades.map((x) => tintFor(x.vlt))].sort((a, b) => a - b);
   const levelOf = (vlt: number) => (vlt === NO_FILM ? 0 : tintFor(vlt));
@@ -739,7 +898,6 @@ export async function createScene(opts: SceneOptions) {
   const tagPos = new Vector3();
   const tagNormal = new Vector3();
 
-  shadow.bake(scene);
   let bakedDoor = 0;
 
   const reel = footageRing(scene, { reduced, rim: PALETTE });
@@ -779,6 +937,14 @@ export async function createScene(opts: SceneOptions) {
   const swap = { key: "film", on: false, t: 1, from: WRAP_COLORS[0], to: WRAP_COLORS[0] };
   const partW = new Float32Array(REGIONS);
   let partOn = 0;
+  // Swapping the car for the visitor's body shape: the one on now drains away from the roof
+  // down, then the next pours in from the floor up, as the car first arrived.
+  let bodyPhase: "idle" | "out" | "in" = "idle";
+  let bodyStart = 0;
+  let nextBody: Body = main;
+  // The studios' backdrop fades in over the scroll film's sky; a new pick fades the old one out first.
+  let skyShown: SkyId = "shop";
+  let skyMix = 0;
 
   function placeCamera(s: SceneState) {
     const az = (s.az * Math.PI) / 180;
@@ -805,15 +971,44 @@ export async function createScene(opts: SceneOptions) {
 
     if (!reduced && revealStart < 0) revealStart = now;
     const reveal = reduced ? 1 : Math.min(1, (now - revealStart) / 2600);
-    shared.uReveal.value = 1 - Math.pow(1 - reveal, 2.2);
-    shadow.setOpacity(0.92 * Math.min(1, Math.max(0, reveal * 1.6 - 0.4)));
+
+    // The visitor's car shape shows in the tint and wrap studios; the Range Rover everywhere else.
+    const vehicleBody = bodyFor(studio.vehicle);
+    if (vehicleBody) loadBody(vehicleBody);
+    const inShapeStudio = (s.studioMode === "tint" || s.studioMode === "wrap") && s.studioW > 0.5;
+    const wantBody = inShapeStudio && vehicleBody ? bodies.get(vehicleBody) : main;
+    const target = typeof wantBody === "object" ? wantBody : wantBody === "loading" ? active : main;
+    if (bodyPhase === "idle" && target !== active) {
+      if (reduced) activate(target);
+      else {
+        bodyPhase = "out";
+        bodyStart = now;
+        nextBody = target;
+      }
+    }
+    let bodyK = 1;
+    if (bodyPhase === "out") {
+      const k = Math.min(1, (now - bodyStart) / 420);
+      bodyK = 1 - k;
+      if (k >= 1) {
+        activate(nextBody);
+        bodyPhase = "in";
+        bodyStart = now;
+      }
+    } else if (bodyPhase === "in") {
+      bodyK = Math.min(1, (now - bodyStart) / 950);
+      if (bodyK >= 1) bodyPhase = "idle";
+    }
+    const bodyE = bodyK * bodyK * (3 - 2 * bodyK);
+    shared.uReveal.value = (1 - Math.pow(1 - reveal, 2.2)) * bodyE;
+    shadow.setOpacity(0.92 * Math.min(1, Math.max(0, reveal * 1.6 - 0.4)) * Math.min(1, 0.25 + bodyE));
 
     // Under reduced motion only redraw when something actually changed.
     const key = reduced
       ? `${s.dim.toFixed(3)}|${s.tint.toFixed(3)}|${s.wrap.toFixed(3)}|${s.gloss.toFixed(3)}|${s.reel.toFixed(3)}|${s.screens.toFixed(3)}|${s.ppf.toFixed(3)}|${s.film.toFixed(3)}|${width}x${height}` +
         `|${s.az.toFixed(2)}|${s.el.toFixed(2)}|${s.w.toFixed(3)}|${s.tx.toFixed(3)}|${s.tz.toFixed(3)}|${s.sx.toFixed(3)}|${s.sy.toFixed(3)}|${s.studioW.toFixed(2)}|${studio.version}|${studio.wrap.keep}|${s.glass.toFixed(2)}|${s.studioMode}`
       : "";
-    if (reduced && key === lastKey && ready) return;
+    if (reduced && key === lastKey && ready && bodyPhase === "idle") return;
     lastKey = key;
 
     placeCamera(s);
@@ -822,6 +1017,16 @@ export async function createScene(opts: SceneOptions) {
     skyU.uTime.value = floorU.uTime.value = sparkU.uTime.value = t;
     skyU.uHue.value = floorU.uHue.value = sparkU.uHue.value = s.hue;
     skyU.uFlare.value = s.flare;
+    const skyWant = studio.sky.id;
+    const skyIn = s.studioMode ? s.studioW : 0;
+    if (skyWant !== skyShown && (reduced || skyMix < 0.02)) skyShown = skyWant;
+    const skyGoal = skyWant === skyShown && skyShown !== "shop" ? skyIn : 0;
+    skyMix = reduced ? skyGoal : skyMix + (skyGoal - skyMix) * (1 - Math.exp((-Math.max(0, dt) / 1000) * 5));
+    skyU.uSkyMode.value = SKY_MODE[skyShown];
+    skyU.uSkyMix.value = skyMix;
+    skyU.uSkyCol.value.set(studio.sky.color);
+    floorU.uSkyMix.value = skyMix;
+    floorU.uFloorCol.value.copy(FLOOR_GLOW[skyShown] ?? skyU.uSkyCol.value);
     sparkU.uAmount.value = s.sparks;
     sparkU.uStir.value = s.stir;
     sparkU.uPixel.value = ratio;
@@ -915,7 +1120,7 @@ export async function createScene(opts: SceneOptions) {
     const hi = CHAPTER_LEVELS.find((l) => l > lo + 1e-4) ?? lo;
     const cw = hi > lo ? Math.min(1, Math.max(0, (tint - lo) / (hi - lo))) : 0;
     const tintOn = s.studioMode === "tint" && s.studioW > 0.5;
-    shared.uCabin.value = Math.max(s.glass, s.studioMode === "tint" ? s.studioW : 0);
+    shared.uCabin.value = Math.max(s.glass, s.studioMode === "tint" ? s.studioW : 0) * active.cabin;
     let batch = 0;
     for (const g of GLASS) {
       const G = glass[g];
@@ -945,7 +1150,8 @@ export async function createScene(opts: SceneOptions) {
       if (!G.timed) {
         G.a = lo;
         G.b = hi;
-        G.w = g === "front" ? Math.min(1, cw / sideSplit) : g === "rear" ? Math.min(1, Math.max(0, (cw - sideSplit) / (1 - sideSplit))) : cw;
+        const split = active.sideSplit;
+        G.w = g === "front" ? Math.min(1, cw / split) : g === "rear" ? Math.min(1, Math.max(0, (cw - split) / (1 - split))) : cw;
       }
       G.u.uTintA.value = G.a;
       G.u.uTintB.value = G.b;
@@ -986,7 +1192,7 @@ export async function createScene(opts: SceneOptions) {
       // showing the shade going on.
       const win: TintWindow = s.studioMode === "tint" ? studio.tint.win : "front";
       const gid: GlassId = win === "full" ? "front" : win;
-      const [ap, an] = tagAt[gid];
+      const [ap, an] = active.tagAt[gid];
       tagPos.set(ap.x * side, ap.y, ap.z);
       tagNormal.set(an.x * side, an.y, an.z);
       tmp.copy(tagPos).project(camera);

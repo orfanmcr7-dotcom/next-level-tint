@@ -28,6 +28,15 @@ function Wordmark() {
 
 const YEAR = new Date().getFullYear();
 
+/** The studios' stand-in cars, one per body shape, each CC BY 4.0 on Sketchfab. */
+const STAND_INS = [
+  { title: "Audi A4 L40 TFSI", by: "ItsDiyor", url: "https://sketchfab.com/3d-models/audi-a4-l40-tfsi-2643e170ef3749e0ad25d6b72287f4fa" },
+  { title: "Volkswagen Golf GTI 2021", by: "ItsDiyor", url: "https://sketchfab.com/3d-models/volkswagen-golf-gti-2021-82a55610817646539ce699a6aaa5dda0" },
+  { title: "2019 Chevrolet Corvette C8 Stingray", by: "Hari", url: "https://sketchfab.com/3d-models/2019-chevrolet-corvette-c8-stingray-790c40ccff6843eab0b7b4bd18421ff8" },
+  { title: "2015 Ford F150 King Ranch Edition", by: "David_Holiday", url: "https://sketchfab.com/3d-models/2015-ford-f150-king-ranch-edition-79ebd5caaf414ab08debc36157dbc878" },
+  { title: "2019 Mercedes-Benz Sprinter", by: "tonielpro520", url: "https://sketchfab.com/3d-models/2019-mercedes-benz-sprinter-5788a290ddb5483fbbd5831aeef829a1" },
+];
+
 export function Footer() {
   return (
     <footer className="band relative z-[1] border-t border-line bg-ink pb-10">
@@ -78,7 +87,22 @@ export function Footer() {
           <a className="underline hover:text-fog" href="https://creativecommons.org/licenses/by/4.0/">
             CC BY 4.0
           </a>{" "}
-          and modified (opening door, window groups, plates, recolored, resized, slimmed). Land Rover and Range Rover are trademarks of Jaguar Land Rover Limited. Wrap colors are screen approximations of each maker's films, and some are estimates. 3M, Avery Dennison, ORAFOL, ORACAL, KPMF, HEXIS, SKINTAC, TeckWrap, Arlon, Fedrigoni, VViViD, Inozetek, Grafityp, Briteline, Rwraps and CARBINS are trademarks of their owners, who don't sponsor or endorse this site.
+          and modified (opening door, window groups, plates, recolored, resized, slimmed). Land Rover and Range Rover are trademarks of Jaguar Land Rover Limited. Cars of other shapes in the studios:{" "}
+          {STAND_INS.map((m, i) => (
+            <span key={m.url}>
+              <a className="underline hover:text-fog" href={m.url}>
+                “{m.title}”
+              </a>{" "}
+              by {m.by}
+              {i < STAND_INS.length - 2 ? ", " : i === STAND_INS.length - 2 ? " and " : ""}
+            </span>
+          ))}
+          , all under CC BY 4.0 and modified the same way; Audi, Volkswagen, Chevrolet, Corvette, Ford, F-150, Mercedes-Benz and Sprinter are
+          trademarks of their owners. Year, make and model list from the US government's{" "}
+          <a className="underline hover:text-fog" href="https://vpic.nhtsa.dot.gov/api/">
+            NHTSA vPIC
+          </a>{" "}
+          database. Wrap colors are screen approximations of each maker's films, and some are estimates. 3M, Avery Dennison, ORAFOL, ORACAL, KPMF, HEXIS, SKINTAC, TeckWrap, Arlon, Fedrigoni, VViViD, Inozetek, Grafityp, Briteline, Rwraps and CARBINS are trademarks of their owners, who don't sponsor or endorse this site.
         </p>
       </div>
     </footer>
