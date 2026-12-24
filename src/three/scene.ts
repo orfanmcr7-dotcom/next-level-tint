@@ -28,7 +28,7 @@ import {
   ShaderMaterial,
   SphereGeometry,
   SRGBColorSpace,
-  type Texture,
+  Texture,
   TextureLoader,
   Vector2,
   Vector3,
@@ -51,14 +51,16 @@ import type { SceneState } from "@/three/director";
 import { REEL, tintFor, vltFor } from "@/three/poses";
 import {
   bodyFor,
+  CARS,
   GLASS,
   NO_FILM,
   OVERVIEW,
   PARTS,
   REGIONS,
   studio,
+  RANGE_ROVER,
+  setCarLoad,
   TINT_VIEWS,
-  type BodyId,
   type FilmLook,
   type Framing,
   type GlassId,
@@ -239,7 +241,7 @@ function knots(v: number, a: number[], b: number[]) {
 }
 /** A car as the studios use it: where it sits, its glass, and how it lines up with the Range Rover. */
 type Body = {
-  id: BodyId | null;
+  id: string;
   root: Object3D;
   box: Box3;
   glassBox: Record<GlassId, Box3>;
@@ -254,7 +256,6 @@ type Body = {
   /** How strongly the tint studio's cabin light shows the seats: the pale interiors need less. */
   cabin: number;
 };
-const CABIN: Record<BodyId, number> = { sedan: 0.55, hatch: 0.85, coupe: 0.85, pickup: 0.45, van: 0.5 };
 
 export type LabelPoint = {
   x: number;
@@ -687,7 +688,7 @@ export async function createScene(opts: SceneOptions) {
   const glassOf = (name: string) => GLASS_OF[name] ?? GLASS_OF[Object.keys(GLASS_OF).find((k) => name.startsWith(k)) ?? ""] ?? "windshield";
   const patched = new Set<Material>();
   /** Patch a car's materials onto the shared shaders, set it on the floor and measure its glass. */
-  const prepare = (root: Object3D, id: BodyId | null): Body => {
+  const prepare = (root: Object3D, id: string): Body => {
     const groups: Record<GlassId, Mesh[]> = { windshield: [], front: [], rear: [], back: [] };
     const mirrorCaps: Mesh[] = [];
     root.traverse((o) => {
@@ -782,10 +783,10 @@ export async function createScene(opts: SceneOptions) {
       belt: Math.max(0.3, glassBox.front.min.y),
       top: box.max.y,
       zk: [box.min.z, Math.min(glassBox.rear.min.z, glassBox.front.min.z), Math.max(glassBox.front.max.z, glassBox.rear.max.z), box.max.z],
-      cabin: id ? CABIN[id] : 1,
+      cabin: CARS.find((c) => c.id === id)?.cabin ?? 1,
     };
   };
-  const main = prepare(car, null);
+  const main = prepare(car, RANGE_ROVER);
   scene.add(car);
   let active = main;
 
@@ -839,12 +840,39 @@ export async function createScene(opts: SceneOptions) {
     studio.version++;
   };
 
-  // The other bodies load when the visitor picks a car of that shape.
-  const bodies = new Map<BodyId, Body | "loading" | "failed">();
+  // The other cars load when the visitor picks one they show. Only the last few stay in memory.
+  const bodies = new Map<string, Body | "loading" | "failed">();
   const bodyBase = new URL(opts.modelUrl, document.baseURI);
-  const loadBody = (id: BodyId) => {
-    if (bodies.has(id)) return;
+  const KEEP_BODIES = 4;
+  const drop = (id: string, b: Body) => {
+    scene.remove(b.root);
+    b.root.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      o.geometry.dispose();
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        // Window glass is shared by every car; the rest is this car's own.
+        if (Object.values(glass).some((g) => g.m === m)) continue;
+        for (const v of Object.values(m)) if (v instanceof Texture) v.dispose();
+        m.dispose();
+        patched.delete(m);
+      }
+    });
+    bodies.delete(id);
+  };
+  const loadBody = (id: string) => {
+    if (bodies.has(id)) {
+      // Most recently wanted last, so the oldest is the first to go.
+      const b = bodies.get(id)!;
+      bodies.delete(id);
+      bodies.set(id, b);
+      return;
+    }
     bodies.set(id, "loading");
+    setCarLoad(id, "loading");
+    for (const [k, b] of bodies) {
+      if ([...bodies.values()].filter((x) => typeof x === "object").length < KEEP_BODIES) break;
+      if (typeof b === "object" && b !== active && b !== nextBody) drop(k, b);
+    }
     loader.loadAsync(new URL(`bodies/${id}.glb`, bodyBase).href).then(
       async (g) => {
         const b = prepare(g.scene, id);
@@ -857,9 +885,13 @@ export async function createScene(opts: SceneOptions) {
         }
         b.root.visible = active === b;
         bodies.set(id, b);
+        setCarLoad(id, "ready");
         studio.version++;
       },
-      () => bodies.set(id, "failed"),
+      () => {
+        bodies.set(id, "failed");
+        setCarLoad(id, "failed");
+      },
     );
   };
   activate(main);
@@ -942,6 +974,8 @@ export async function createScene(opts: SceneOptions) {
   let bodyPhase: "idle" | "out" | "in" = "idle";
   let bodyStart = 0;
   let nextBody: Body = main;
+  // The car the picker asked for last frame, so a new pick is noticed once.
+  let lastWanted: string | null = null;
   // The studios' backdrop fades in over the scroll film's sky; a new pick fades the old one out first.
   let skyShown: SkyId = "shop";
   let skyMix = 0;
@@ -973,8 +1007,10 @@ export async function createScene(opts: SceneOptions) {
     const reveal = reduced ? 1 : Math.min(1, (now - revealStart) / 2600);
 
     // The visitor's car shape shows in the tint and wrap studios; the Range Rover everywhere else.
-    const vehicleBody = bodyFor(studio.vehicle);
-    if (vehicleBody) loadBody(vehicleBody);
+    const yours = bodyFor(studio.vehicle);
+    const vehicleBody = yours && yours.car.id !== RANGE_ROVER ? yours.car.id : null;
+    if (vehicleBody && vehicleBody !== lastWanted) loadBody(vehicleBody);
+    lastWanted = vehicleBody;
     const inShapeStudio = (s.studioMode === "tint" || s.studioMode === "wrap") && s.studioW > 0.5;
     const wantBody = inShapeStudio && vehicleBody ? bodies.get(vehicleBody) : main;
     const target = typeof wantBody === "object" ? wantBody : wantBody === "loading" ? active : main;

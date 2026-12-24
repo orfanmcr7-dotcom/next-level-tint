@@ -231,10 +231,18 @@ export const studios = {
     loading: "Loading cars…",
     clear: "Back to the Range Rover",
     clearSame: "Clear",
-    bodies: { s: "sedan", h: "hatchback", c: "coupe", u: "SUV", p: "pickup", v: "van", n: "SUV" } as Record<string, string>,
-    shownOn: "Shown on our {body}, the same shape as yours. We fit the film to your exact car.",
-    minivan: "Shown on our SUV, the closest shape we have to a minivan. We fit the film to your exact car.",
-    help: "Pick yours to see it on a car shaped like it.",
+    bodies: { s: "a sedan", h: "a hatchback", c: "a coupe", u: "an SUV", p: "a pickup", v: "a van", n: "a minivan" } as Record<string, string>,
+    /** What the note says about the car on screen, by how close it is to the visitor's. */
+    fit: {
+      exact: "Here it is: our 3D {name}.",
+      year: "Shown on our 3D {name}. Your {year} looks a little different.",
+      make: "We don't have a 3D {make} {model} yet, so this is our {name}, the closest {make} we have.",
+      shape: "We don't have a 3D {make} {model} yet, so this is our {name}, {body} like yours.",
+    },
+    exactFilm: "We fit the film to your exact car.",
+    loadingCar: "Loading it…",
+    failedCar: "That 3D car didn't load, so you're seeing our Range Rover.",
+    help: "Pick yours to see it in 3D.",
   },
   /** Backdrops behind the car in the studios. */
   sky: {

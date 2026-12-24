@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { studios } from "@/content";
-import { setSky, setVehicle, SKIES, studio, type SkyId, type Vehicle } from "@/three/studio";
+import { bodyFor, getCarLoad, onCarLoad, RANGE_ROVER, setSky, setVehicle, SKIES, studio, type SkyId, type Vehicle } from "@/three/studio";
 
 /* ------------------------------------------------------------------ the visitor's car */
 
@@ -73,6 +73,7 @@ const useDraft = () => useSyncExternalStore(subscribe, () => draft);
 export function VehiclePicker({ id }: { id: string }) {
   const c = studios.vehicle;
   const d = useDraft();
+  const load = useSyncExternalStore(onCarLoad, getCarLoad);
   const [cat, setCat] = useState<Catalog | null>(null);
   useEffect(() => {
     let on = true;
@@ -103,7 +104,19 @@ export function VehiclePicker({ id }: { id: string }) {
     setDraft({ ...d, model: m ? m.name : null }, m && d.year && d.make ? { year: d.year, make: d.make, model: m.name, body: m.body } : null);
   };
 
-  const note = chosen ? (chosen.body === "n" ? c.minivan : c.shownOn.replace("{body}", c.bodies[chosen.body] ?? "SUV")) : cat ? c.help : c.loading;
+  // Say which 3D car is on screen, and how close it is to theirs.
+  const yours = chosen ? bodyFor(chosen) : null;
+  let note = cat ? c.help : c.loading;
+  if (chosen && yours) {
+    const state = load?.id === yours.car.id ? load.state : null;
+    const said = c.fit[yours.fit]
+      .replace("{name}", yours.car.name)
+      .replace("{year}", String(chosen.year))
+      .replace(/\{make\}/g, chosen.make)
+      .replace("{model}", chosen.model)
+      .replace("{body}", c.bodies[chosen.body] ?? "a car");
+    note = state === "failed" ? c.failedCar : `${said} ${c.exactFilm}${state === "loading" ? ` ${c.loadingCar}` : ""}`;
+  }
 
   return (
     <fieldset className="car-pick min-w-0">
@@ -149,7 +162,7 @@ export function VehiclePicker({ id }: { id: string }) {
           <>
             {" "}
             <button type="button" className="wrap-clear" onClick={() => setDraft({ year: null, make: null, model: null }, null)}>
-              {chosen.body === "u" || chosen.body === "n" ? c.clearSame : c.clear}
+              {yours?.car.id === RANGE_ROVER ? c.clearSame : c.clear}
             </button>
           </>
         )}

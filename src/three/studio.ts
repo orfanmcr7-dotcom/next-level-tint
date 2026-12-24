@@ -58,11 +58,101 @@ export const OVERVIEW: Framing = { az: 38, el: 11, w: 2.75, h: 1.25, tx: 0, ty: 
  * p pickup, v van, n minivan.
  */
 export type Vehicle = { year: number; make: string; model: string; body: string };
-/** The stand-in 3D bodies besides the Range Rover, which stands in for SUVs and minivans. */
-export type BodyId = "sedan" | "hatch" | "coupe" | "pickup" | "van";
-const BODY_OF: Record<string, BodyId | null> = { s: "sedan", h: "hatch", c: "coupe", p: "pickup", v: "van", u: null, n: null };
-/** Which body shows a vehicle: null for the Range Rover. */
-export const bodyFor = (v: Vehicle | null): BodyId | null => (v ? (BODY_OF[v.body] ?? null) : null);
+
+/**
+ * A real car the studios have in 3D: `car3d/bodies/<id>.glb`, loaded the first time someone picks
+ * a car it shows ("car" is the Range Rover, always loaded). `model` and `years` say which cars it
+ * is exactly; `shape` is its body code, as in the vehicle list. Credits are in the footer.
+ */
+export type CarBody = {
+  id: string;
+  /** What it is, for the note under the picker. */
+  name: string;
+  make: string;
+  /** Makes that are the same brand family: Ram trucks were Dodge Rams until 2010. */
+  family?: string[];
+  model: RegExp;
+  years: [number, number];
+  shape: string;
+  /** How strongly the tint studio's cabin light shows the seats: the pale interiors need less. */
+  cabin: number;
+};
+export const RANGE_ROVER = "car";
+export const CARS: CarBody[] = [
+  { id: RANGE_ROVER, name: "2023 Range Rover Sport", make: "Land Rover", model: /^Range Rover Sport$/, years: [2023, 2026], shape: "u", cabin: 1 },
+  { id: "sedan", name: "Audi A4", make: "Audi", model: /^(A4|S4|RS 4)$/, years: [2017, 2025], shape: "s", cabin: 0.55 },
+  { id: "hatch", name: "2021 Volkswagen Golf GTI", make: "Volkswagen", model: /^(Golf|Golf GTI|GTI|Golf R)$/, years: [2022, 2026], shape: "h", cabin: 0.85 },
+  { id: "coupe", name: "Chevrolet Corvette C8", make: "Chevrolet", model: /^Corvette$/, years: [2020, 2026], shape: "c", cabin: 0.85 },
+  { id: "pickup", name: "2015 Ford F-150", make: "Ford", model: /^F-150/, years: [2015, 2020], shape: "p", cabin: 0.45 },
+  { id: "van", name: "2019 Mercedes-Benz Sprinter", make: "Mercedes-Benz", model: /^Sprinter$/, years: [2019, 2026], shape: "v", cabin: 0.5 },
+  { id: "model3", name: "Tesla Model 3", make: "Tesla", model: /^Model 3$/, years: [2017, 2023], shape: "s", cabin: 0.8 },
+  { id: "modely", name: "2021 Tesla Model Y", make: "Tesla", model: /^Model Y$/, years: [2020, 2025], shape: "u", cabin: 0.7 },
+  { id: "corolla", name: "2023 Toyota Corolla", make: "Toyota", model: /^Corolla$/, years: [2020, 2026], shape: "s", cabin: 0.7 },
+  { id: "camaro", name: "2017 Chevrolet Camaro ZL1", make: "Chevrolet", model: /^Camaro$/, years: [2016, 2024], shape: "c", cabin: 0.7 },
+  { id: "malibu", name: "2022 Chevrolet Malibu", make: "Chevrolet", model: /^Malibu$/, years: [2019, 2025], shape: "s", cabin: 0.8 },
+  { id: "m5", name: "2018 BMW M5", make: "BMW", model: /^(5 Series|M5)\b/, years: [2017, 2023], shape: "s", cabin: 0.6 },
+  { id: "x5", name: "2020 BMW X5 M", make: "BMW", model: /^X5\b/, years: [2019, 2026], shape: "u", cabin: 0.7 },
+  { id: "eclass", name: "Mercedes-Benz E-Class (W212)", make: "Mercedes-Benz", model: /^E-Class$/, years: [2010, 2016], shape: "s", cabin: 0.55 },
+  { id: "gle", name: "Mercedes-Benz GLE", make: "Mercedes-Benz", model: /^GLE-Class$/, years: [2020, 2026], shape: "u", cabin: 0.7 },
+  { id: "crv", name: "2025 Honda CR-V", make: "Honda", model: /^CR-V$/, years: [2023, 2026], shape: "u", cabin: 0.75 },
+  { id: "odyssey", name: "Honda Odyssey", make: "Honda", model: /^Odyssey$/, years: [2018, 2026], shape: "n", cabin: 0.6 },
+  { id: "charger", name: "2018 Dodge Charger SRT", make: "Dodge", model: /^Charger$/, years: [2015, 2023], shape: "s", cabin: 0.45 },
+  { id: "challenger", name: "Dodge Challenger SRT", make: "Dodge", model: /^Challenger$/, years: [2015, 2023], shape: "c", cabin: 0.4 },
+  { id: "ram", name: "Dodge Ram 1500", make: "Dodge", family: ["Ram"], model: /^Ram$/, years: [2000, 2001], shape: "p", cabin: 0.6 },
+  { id: "mustang", name: "2015 Ford Mustang", make: "Ford", model: /^Mustang$/, years: [2015, 2023], shape: "c", cabin: 0.8 },
+  { id: "sportage", name: "Kia Sportage", make: "Kia", model: /^Sportage$/, years: [2023, 2026], shape: "u", cabin: 0.75 },
+  { id: "versa", name: "2015 Nissan Versa", make: "Nissan", model: /^Versa$/, years: [2015, 2019], shape: "s", cabin: 0.75 },
+];
+/** The shapes a car of each shape may borrow from its own brand, nearest first. */
+const NEAR: Record<string, string[]> = { s: ["s", "c", "h"], c: ["c", "s"], h: ["h", "s"], u: ["u", "n"], n: ["n", "u"], p: ["p"], v: ["v"] };
+/** When nothing of the brand is close: one car per shape. */
+const STAND_IN: Record<string, string> = { s: "sedan", h: "hatch", c: "coupe", u: RANGE_ROVER, n: "odyssey", p: "pickup", v: "van" };
+const byId = new Map(CARS.map((c) => [c.id, c]));
+/**
+ * How the car on screen relates to the visitor's: "exact" it is their car, "year" the same model
+ * from other years, "make" the closest car of their brand, "shape" another brand's car of their shape.
+ */
+export type Fit = "exact" | "year" | "make" | "shape";
+export type BodyPick = { car: CarBody; fit: Fit };
+export function bodyFor(v: Vehicle | null): BodyPick | null {
+  if (!v) return null;
+  const brand = (c: CarBody) => c.make === v.make || !!c.family?.includes(v.make);
+  const near = NEAR[v.body] ?? ["u"];
+  const same = CARS.filter((c) => brand(c) && c.model.test(v.model) && near.includes(c.shape));
+  const exact = same.find((c) => v.year >= c.years[0] && v.year <= c.years[1]);
+  if (exact) return { car: exact, fit: "exact" };
+  if (same.length) {
+    // The generation nearest the visitor's year.
+    const gap = (c: CarBody) => Math.max(c.years[0] - v.year, v.year - c.years[1], 0);
+    return { car: same.reduce((a, b) => (gap(b) < gap(a) ? b : a)), fit: "year" };
+  }
+  for (const shape of near) {
+    const kin = CARS.filter((c) => brand(c) && c.shape === shape);
+    // Its own make before a brand family's (a Ram truck on a Dodge Ram only when no Ram is there).
+    const pick = kin.find((c) => c.make === v.make) ?? kin[0];
+    if (pick) return { car: pick, fit: "make" };
+  }
+  return { car: byId.get(STAND_IN[v.body] ?? RANGE_ROVER)!, fit: "shape" };
+}
+
+/** A picked car still downloading, or one that failed to: the picker says so. Written by the scene. */
+export type CarLoad = { id: string; state: "loading" | "failed" } | null;
+let carLoad: CarLoad = null;
+const carLoadListeners = new Set<() => void>();
+export function setCarLoad(id: string, state: "loading" | "ready" | "failed") {
+  if (state === "ready") {
+    if (carLoad?.id !== id) return;
+    carLoad = null;
+  } else carLoad = { id, state };
+  for (const l of carLoadListeners) l();
+}
+export const getCarLoad = () => carLoad;
+export const onCarLoad = (l: () => void) => {
+  carLoadListeners.add(l);
+  return () => {
+    carLoadListeners.delete(l);
+  };
+};
 
 /** Backdrops for the studios. "shop" is the scroll film's own molten sky. */
 export const SKIES = ["shop", "galaxy", "night", "aurora", "sunset", "custom"] as const;
