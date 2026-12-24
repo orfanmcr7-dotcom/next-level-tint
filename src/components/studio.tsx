@@ -1,8 +1,10 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
+import { CarStage } from "@/components/car-photo";
 import { SkyPicker, VehiclePicker } from "@/components/vehicle-picker";
 import { Words } from "@/components/words";
 import { scrollToSection } from "@/lib/layout";
+import { showPhoto } from "@/lib/car-photo-view";
 import { fillQuoteVehicle } from "@/lib/vehicle";
 import { studios, tintShades } from "@/content";
 import { getDirector } from "@/three/director";
@@ -77,7 +79,7 @@ function Studio({
 
   useEffect(() => {
     const offStudio = getDirector().addStudio(section.current!, mode);
-    const offDrag = three ? bindDrag(pin.current!, (t) => !!t.closest(".studio-panel, .studio-hud")) : () => {};
+    const offDrag = three ? bindDrag(pin.current!, (t) => !!t.closest(".studio-panel, .studio-hud, .car-stage-frame")) : () => {};
     return () => {
       offStudio();
       offDrag();
@@ -98,18 +100,28 @@ function Studio({
           <p className="studio-body">{body}</p>
           {children}
         </div>
+        {(mode === "tint" || mode === "wrap") && <CarStage />}
         {three && (
           <div className="studio-hud" role="group" aria-label="Turn the car">
-            <button type="button" className="hud-btn" aria-label={hud.left} onClick={() => nudge(35)}>
+            <button type="button" className="hud-btn" aria-label={hud.left} onClick={() => {
+              showPhoto(false);
+              nudge(35);
+            }}>
               <Arrow dir="left" />
             </button>
             <span className="hud-hint" aria-hidden="true">
               {touch ? hud.hintTouch : hud.hint}
             </span>
-            <button type="button" className="hud-btn" aria-label={hud.right} onClick={() => nudge(-35)}>
+            <button type="button" className="hud-btn" aria-label={hud.right} onClick={() => {
+              showPhoto(false);
+              nudge(-35);
+            }}>
               <Arrow dir="right" />
             </button>
-            <button type="button" className="hud-btn hud-whole" onClick={() => viewWhole(mode)}>
+            <button type="button" className="hud-btn hud-whole" onClick={() => {
+              showPhoto(false);
+              viewWhole(mode);
+            }}>
               {hud.whole}
             </button>
             <SkyPicker id={`${id}-sky`} />
@@ -178,11 +190,13 @@ export function TintStudio() {
   const chooseWindow = (id: TintWindow) => {
     setWin(id);
     pickWindow(id);
+    showPhoto(false);
     setSaid(`${c.windows.find((w) => w.id === id)!.name}: ${label(id === "full" ? vlts.front : vlts[id])}.`);
     centerChip(winRow.current, winRow.current?.querySelector<HTMLElement>(`[data-win="${id}"]`));
   };
   const chooseShade = (v: number) => {
     setShade(v);
+    showPhoto(false);
     setVlts({ ...studio.tint.vlt });
     setSaid(`${label(v)} on the ${current.short.toLowerCase()}.`);
     centerChip(shadeRow.current, shadeRow.current?.querySelector<HTMLElement>(`[data-vlt="${v}"]`));
@@ -418,9 +432,11 @@ export function WrapStudio() {
   useEffect(() => {
     if (!touched) return;
     pickWrap({ ...look(base), design: design.shader, accent: hasAccent ? look(accent) : undefined });
+    showPhoto(false);
   }, [touched, base, accent, design, hasAccent]);
   useEffect(() => {
     setWrapText({ value: text.trim(), font: fontCss, color: textHex });
+    if (text.trim()) showPhoto(false);
   }, [text, fontCss, textHex]);
 
   const counts = useMemo(() => {
@@ -810,7 +826,10 @@ export function WrapStudio() {
             ))}
           </div>
           {three && (
-            <button type="button" className="btn btn-ghost mt-4" onClick={() => turnTo(52)} disabled={!text.trim()}>
+            <button type="button" className="btn btn-ghost mt-4" onClick={() => {
+              showPhoto(false);
+              turnTo(52);
+            }} disabled={!text.trim()}>
               {c.nameSee}
             </button>
           )}

@@ -1,156 +1,129 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useRef, useState } from "react";
 
 import { studios } from "@/content";
-import { type CarPhoto, findCarPhotos } from "@/lib/car-photos";
+import { type CarPhoto } from "@/lib/car-photos";
+import { currentPhoto, showPhoto, stepPhoto, useCarPhotos } from "@/lib/car-photo-view";
+import { useChosenVehicle } from "@/lib/vehicle";
 import type { Vehicle } from "@/three/studio";
 
-type Found = { key: string; photos: CarPhoto[] | null; reached: boolean };
+const c = studios.vehicle;
+const nameOf = (v: Vehicle) => `${v.year} ${v.make} ${v.model}`;
+
+/** "By Kevauto, CC BY-SA 4.0, via Wikimedia Commons", linked to the photo's page and its license. */
+function Credit({ photo, className }: { photo: CarPhoto; className: string }) {
+  return (
+    <span className={className}>
+      {c.photoBy}{" "}
+      <a href={photo.page} target="_blank" rel="noopener noreferrer">
+        {photo.author}
+      </a>
+      ,{" "}
+      {photo.licenseUrl ? (
+        <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer">
+          {photo.license}
+        </a>
+      ) : (
+        photo.license
+      )}
+      , {c.photoVia} {photo.site}
+    </span>
+  );
+}
+
+function Chevron({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d={dir === "left" ? "M12.5 4.5 7 10l5.5 5.5" : "M7.5 4.5 13 10l-5.5 5.5"} />
+    </svg>
+  );
+}
 
 /**
- * A real photo of the visitor's car beside its name and body type, from free-licensed photo
- * sites, credited to its photographer. Arrows flip through the others found; tapping the photo
- * opens it bigger.
+ * Under the Year, Make and Model menus: the car's name and body type, and a switch between its
+ * photo and the 3D car. The photo itself, its credit and the arrows are on the big photo.
  */
 export function CarPhotoCard({ vehicle }: { vehicle: Vehicle }) {
-  const c = studios.vehicle;
-  const key = `${vehicle.year}|${vehicle.make}|${vehicle.model}`;
-  const [found, setFound] = useState<Found>({ key, photos: null, reached: true });
-  const [index, setIndex] = useState(0);
-  // Photos whose image wouldn't load (a moved file, a blocked site): skipped from then on.
-  const [broken, setBroken] = useState<Set<string>>(() => new Set());
-  const dialog = useRef<HTMLDialogElement>(null);
-  // The big photo loads only once someone opens it.
-  const [zoomed, setZoomed] = useState(false);
-
-  useEffect(() => {
-    let on = true;
-    findCarPhotos(vehicle).then(({ photos, reached }) => {
-      if (!on) return;
-      setFound({ key, photos, reached });
-      setIndex(0);
-      // Try every photo's image now, so one that won't load never comes up.
-      for (const p of photos) {
-        const img = new Image();
-        img.referrerPolicy = "no-referrer";
-        img.onerror = () => on && setBroken((b) => new Set(b).add(p.src));
-        img.src = p.src;
-      }
-    });
-    return () => {
-      on = false;
-    };
-    // The search depends on the car only, which the key spells out.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-
-  const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+  const root = useRef<HTMLDivElement>(null);
+  const view = useCarPhotos(vehicle, root);
+  const loading = view.loading || view.key !== `${vehicle.year}|${vehicle.make}|${vehicle.model}`;
+  const photo = loading ? null : currentPhoto(view);
+  const showing = !!photo && view.show;
   const body = c.bodyNames[vehicle.body] ?? "";
-  const loading = found.key !== key || found.photos === null;
-  const photos = loading ? [] : found.photos!.filter((p) => !broken.has(p.src));
-  const at = Math.min(index, Math.max(0, photos.length - 1));
-  const photo = photos[at];
-  const step = (d: number) => setIndex((at + d + photos.length) % photos.length);
-
-  const caption = photo && (
-    <>
-      <span className="car-photo-what">
-        {photo.year === vehicle.year ? c.photoExact : c.photoClosest} {photo.title}
-      </span>
-      <span className="car-photo-credit">
-        {c.photoBy}{" "}
-        <a href={photo.page} target="_blank" rel="noopener noreferrer">
-          {photo.author}
-        </a>
-        ,{" "}
-        {photo.licenseUrl ? (
-          <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer">
-            {photo.license}
-          </a>
-        ) : (
-          photo.license
-        )}
-        , {c.photoVia} {photo.site}
-      </span>
-    </>
-  );
+  const n = view.photos.length;
 
   return (
-    <figure className="car-photo" aria-busy={loading} data-state={loading ? "loading" : photo ? "photo" : "none"}>
-      {photo ? (
-        <button type="button" className="car-photo-img" onClick={() => {
-            setZoomed(true);
-            dialog.current?.showModal();
-          }}
-          aria-label={`${c.enlarge}: ${photo.title}`}>
+    <div ref={root} className="car-photo" aria-busy={loading} data-state={loading ? "loading" : photo ? "photo" : "none"}>
+      <p className="car-photo-line">
+        <span className="car-photo-name">{nameOf(vehicle)}</span>
+        {body && <span className="car-photo-body">{body}</span>}
+      </p>
+      <p className="car-photo-line car-photo-what" aria-live="polite">
+        {loading ? (
+          c.photoFinding
+        ) : photo ? (
+          <>
+            <button type="button" className="car-photo-swap" aria-pressed={showing} onClick={() => showPhoto(!showing)}>
+              {showing ? c.see3d : c.seePhoto}
+            </button>
+            {n > 1 && <span className="car-photo-count">{c.photoCount.replace("{n}", String(n))}</span>}
+          </>
+        ) : view.reached ? (
+          c.photoNone
+        ) : (
+          c.photoUnreachable
+        )}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The visitor's car, big, where the 3D car stands in the tint and wrap studios. It comes up
+ * each time they pick a car and steps aside (the 3D car fades back in) when they try a film.
+ */
+export function CarStage() {
+  const vehicle = useChosenVehicle();
+  const root = useRef<HTMLDivElement>(null);
+  const view = useCarPhotos(vehicle, root);
+  const photo = vehicle ? currentPhoto(view) : null;
+  const on = !!photo && view.show;
+  // The big photo, falling back to the card's size if the big one won't load.
+  const [small, setSmall] = useState<Set<string>>(() => new Set());
+
+  return (
+    <div ref={root} className="car-stage" data-on={on ? "" : undefined} aria-hidden={!on} inert={!on}>
+      {photo && vehicle && (
+        <figure className="car-stage-frame" style={{ "--ar": (photo.w / photo.h).toFixed(4) } as CSSProperties}>
           <img
-            key={photo.src}
-            src={photo.src}
-            alt={photo.title}
-            width={photo.w}
-            height={photo.h}
+            key={photo.big}
+            src={small.has(photo.big) ? photo.src : photo.big}
+            alt={`${nameOf(vehicle)}: ${photo.title}`}
             decoding="async"
             referrerPolicy="no-referrer"
-            onError={() => setBroken((b) => new Set(b).add(photo.src))}
+            onError={() => setSmall((s) => new Set(s).add(photo.big))}
           />
-        </button>
-      ) : (
-        <div className="car-photo-img car-photo-empty" aria-hidden="true">
-          {!loading && (
-            <svg viewBox="0 0 48 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 17v-3.5c0-1 .7-1.8 1.7-2l6.3-1.2 5.6-4.4c.8-.6 1.7-.9 2.7-.9h9.4c1 0 2 .4 2.7 1.1l4.3 4.2 6.4 1.2c1 .2 1.9 1.1 1.9 2.2V17" />
-              <path d="M3 17h5M17 17h14M40 17h5" />
-              <circle cx="12.5" cy="17.5" r="3.5" />
-              <circle cx="35.5" cy="17.5" r="3.5" />
-            </svg>
-          )}
-        </div>
-      )}
-      <figcaption className="car-photo-text">
-        <span className="car-photo-name">{name}</span>
-        {body && <span className="car-photo-body">{body}</span>}
-        {loading ? (
-          <span className="car-photo-what">{c.photoFinding}</span>
-        ) : photo ? (
-          caption
-        ) : (
-          <span className="car-photo-what">{found.reached ? c.photoNone : c.photoUnreachable}</span>
-        )}
-        {photos.length > 1 && (
-          <span className="car-photo-nav">
-            <button type="button" className="car-photo-step" onClick={() => step(-1)} aria-label={c.photoPrev}>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M12.5 4.5 7 10l5.5 5.5" />
-              </svg>
-            </button>
-            <span className="readout" aria-live="polite">
-              {at + 1}/{photos.length}
+          <figcaption className="car-stage-tag">
+            <span className="car-stage-name">{nameOf(vehicle)}</span>
+            <span className="car-stage-body">
+              {[c.bodyNames[vehicle.body], photo.year !== vehicle.year && photo.year ? `${c.photoYear} ${photo.year}` : ""].filter(Boolean).join(" · ")}
             </span>
-            <button type="button" className="car-photo-step" onClick={() => step(1)} aria-label={c.photoNext}>
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M7.5 4.5 13 10l-5.5 5.5" />
-              </svg>
-            </button>
-          </span>
-        )}
-      </figcaption>
-      {photo && (
-        <dialog
-          ref={dialog}
-          className="car-photo-dialog"
-          aria-label={name}
-          onClose={() => setZoomed(false)}
-          onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
-        >
-          {zoomed && <img src={photo.big} alt={photo.title} referrerPolicy="no-referrer" />}
-          <div className="car-photo-dialog-text">
-            <span className="car-photo-name">{name}</span>
-            {caption}
-          </div>
-          <button type="button" className="car-photo-close" onClick={() => dialog.current?.close()}>
-            {c.close}
+          </figcaption>
+          <Credit photo={photo} className="car-stage-credit" />
+          {view.photos.length > 1 && (
+            <>
+              <button type="button" className="car-stage-step is-prev" onClick={() => stepPhoto(-1)} aria-label={c.photoPrev}>
+                <Chevron dir="left" />
+              </button>
+              <button type="button" className="car-stage-step is-next" onClick={() => stepPhoto(1)} aria-label={c.photoNext}>
+                <Chevron dir="right" />
+              </button>
+            </>
+          )}
+          <button type="button" className="car-stage-3d" onClick={() => showPhoto(false)}>
+            {c.see3d}
           </button>
-        </dialog>
+        </figure>
       )}
-    </figure>
+    </div>
   );
 }

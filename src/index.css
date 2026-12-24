@@ -937,64 +937,31 @@
     margin-left: 0;
   }
 
-  /* A real photo of the visitor's car, with its name, body type and credit */
+  /* The visitor's car under the menus: name, body type, and the photo / 3D switch */
   .car-photo {
     display: grid;
-    grid-template-columns: 136px minmax(0, 1fr);
-    gap: 12px;
-    align-items: start;
-    margin: 10px 0 0;
-    padding: 10px;
+    gap: 1px;
+    margin-top: 10px;
+    padding: 9px 12px;
     border: 1px solid #2a323b;
-    border-radius: 16px;
+    border-radius: 14px;
     background: rgb(7 9 12 / 0.55);
-  }
-  .car-photo-img {
-    position: relative;
-    display: block;
-    width: 100%;
-    aspect-ratio: 3 / 2;
-    overflow: hidden;
-    border-radius: 11px;
-    background: #151b22;
-    cursor: zoom-in;
-  }
-  .car-photo-img img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    animation: car-photo-in 0.45s ease both;
-  }
-  .car-photo-img:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
-  .car-photo-empty {
-    display: grid;
-    place-items: center;
-    color: #4d5a67;
-    cursor: default;
-  }
-  .car-photo-empty svg {
-    width: 62%;
-  }
-  .car-photo[data-state="loading"] .car-photo-empty {
-    background: linear-gradient(100deg, #151b22 30%, #222b35 50%, #151b22 70%) 0 0 / 300% 100%;
-    animation: car-photo-shimmer 1.3s linear infinite;
-  }
-  .car-photo-text {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
     font-size: 12.5px;
     line-height: 1.4;
     color: var(--color-muted);
+  }
+  .car-photo-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    min-width: 0;
   }
   .car-photo-name {
     color: var(--color-fog);
     font-size: 15px;
     font-weight: 700;
-    line-height: 1.25;
+    line-height: 1.3;
   }
   .car-photo-body {
     color: var(--color-accent);
@@ -1003,94 +970,24 @@
   .car-photo-what {
     overflow-wrap: anywhere;
   }
-  .car-photo-credit {
+  .car-photo[data-state="loading"] .car-photo-what {
+    animation: car-photo-pulse 1.3s ease-in-out infinite;
+  }
+  .car-photo-count {
     color: var(--color-faint);
-    font-size: 11.5px;
-    overflow-wrap: anywhere;
   }
-  .car-photo-credit a {
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  .car-photo-credit a:hover {
-    color: var(--color-fog);
-  }
-  .car-photo-nav {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 4px;
-    color: var(--color-fog);
-    font-size: 12px;
-  }
-  .car-photo-step {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border: 1px solid #2a323b;
-    border-radius: 999px;
-    cursor: pointer;
-  }
-  .car-photo-step:hover {
-    background: rgb(255 255 255 / 0.07);
-  }
-  .car-photo-step:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
-  }
-  .car-photo-step svg {
-    width: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .car-photo-dialog {
-    width: min(94vw, 980px);
-    max-width: none;
-    max-height: 92vh;
-    margin: auto;
-    padding: 0;
-    overflow: auto;
-    border: 1px solid #2a323b;
-    border-radius: 20px;
-    background: #0d1116;
-    color: var(--color-fog);
-  }
-  .car-photo-dialog::backdrop {
-    background: rgb(0 0 0 / 0.75);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-  }
-  .car-photo-dialog img {
-    display: block;
-    width: 100%;
-    max-height: 72vh;
-    object-fit: contain;
-    background: #000;
-  }
-  .car-photo-dialog-text {
-    display: grid;
-    gap: 3px;
-    padding: 14px 18px 4px;
-    font-size: 14px;
-    color: var(--color-muted);
-  }
-  .car-photo-dialog .car-photo-credit {
-    font-size: 12.5px;
-  }
-  .car-photo-close {
-    margin: 10px 18px 16px;
-    padding: 9px 18px;
-    border: 1px solid #2a323b;
-    border-radius: 999px;
+  .car-photo-swap {
+    padding: 4px 0;
+    color: var(--color-accent);
     font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
     cursor: pointer;
   }
-  .car-photo-close:hover {
-    background: rgb(255 255 255 / 0.07);
+  .car-photo-swap:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
   @keyframes car-photo-in {
     from {
@@ -1098,15 +995,175 @@
       transform: scale(1.04);
     }
   }
-  @keyframes car-photo-shimmer {
-    to {
-      background-position: -300% 0;
+  @keyframes car-photo-pulse {
+    50% {
+      opacity: 0.55;
     }
   }
+
+  /* The visitor's car, big, standing in for the 3D car beside the panel */
+  .car-stage {
+    --gutter: max(20px, calc((100vw - 1240px) / 2 + 20px));
+    position: absolute;
+    top: 92px;
+    right: var(--gutter);
+    bottom: 104px;
+    left: calc(var(--gutter) + min(27rem, 36vw) + 3vw);
+    display: grid;
+    place-items: center;
+    container-type: size;
+    pointer-events: none;
+  }
+  .studio-wrap .car-stage {
+    left: calc(var(--gutter) + min(31rem, 40vw) + 3vw);
+  }
+  .car-stage-frame {
+    position: relative;
+    width: min(100cqw, 100cqh * var(--ar));
+    aspect-ratio: var(--ar);
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.12);
+    border-radius: 24px;
+    background: #10151b;
+    box-shadow:
+      0 40px 90px rgb(0 0 0 / 0.55),
+      0 0 0 6px rgb(255 255 255 / 0.03);
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+    transition:
+      opacity 420ms ease,
+      transform 650ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .car-stage[data-on] .car-stage-frame {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .car-stage-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: car-photo-in 0.5s ease both;
+  }
+  .car-stage-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(to bottom, rgb(0 0 0 / 0.55), transparent 26%),
+      linear-gradient(to top, rgb(0 0 0 / 0.7), transparent 30%);
+    pointer-events: none;
+  }
+  .car-stage-tag {
+    position: absolute;
+    z-index: 1;
+    top: 16px;
+    left: 18px;
+    right: 180px;
+    display: grid;
+    gap: 1px;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
+  }
+  .car-stage-name {
+    color: #fff;
+    font-size: clamp(16px, 1.6vw, 22px);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .car-stage-body {
+    color: var(--color-accent);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .car-stage-credit {
+    position: absolute;
+    z-index: 1;
+    right: 16px;
+    bottom: 12px;
+    left: 18px;
+    color: rgb(255 255 255 / 0.78);
+    font-size: 11.5px;
+    line-height: 1.35;
+    text-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
+    overflow-wrap: anywhere;
+  }
+  .car-stage-credit a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .car-stage-credit a:hover {
+    color: #fff;
+  }
+  .car-stage-3d {
+    position: absolute;
+    z-index: 1;
+    top: 12px;
+    right: 12px;
+    padding: 9px 15px;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    border-radius: 999px;
+    background: rgb(7 9 12 / 0.72);
+    color: var(--color-fog);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  .car-stage-3d:hover {
+    background: rgb(20 26 33 / 0.9);
+  }
+  .car-stage-step {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-top: -22px;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    border-radius: 999px;
+    background: rgb(7 9 12 / 0.6);
+    color: #fff;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  .car-stage-step:hover {
+    background: rgb(20 26 33 / 0.88);
+  }
+  .car-stage-step.is-prev {
+    left: 12px;
+  }
+  .car-stage-step.is-next {
+    right: 12px;
+  }
+  .car-stage-step svg {
+    width: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .car-stage-3d:focus-visible,
+  .car-stage-step:focus-visible,
+  .car-stage-credit a:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .car-photo-img img,
-    .car-photo[data-state="loading"] .car-photo-empty {
+    .car-photo[data-state="loading"] .car-photo-what,
+    .car-stage-frame img {
       animation: none;
+    }
+    .car-stage-frame {
+      transform: none;
+      transition: opacity 200ms linear;
     }
   }
 
@@ -1899,9 +1956,53 @@
       margin-top: 10px;
     }
     .car-photo {
-      grid-template-columns: 112px minmax(0, 1fr);
-      gap: 10px;
-      padding: 8px;
+      margin-top: 8px;
+      padding: 7px 10px;
+    }
+    /* Between the turn buttons and the panel */
+    .car-stage,
+    .studio-wrap .car-stage {
+      top: 128px;
+      right: 10px;
+      bottom: calc(56svh + 20px);
+      left: 10px;
+    }
+    .car-stage-frame {
+      border-radius: 18px;
+    }
+    .car-stage-tag {
+      top: 10px;
+      left: 12px;
+      right: 130px;
+    }
+    .car-stage-name {
+      font-size: 15px;
+    }
+    .car-stage-body {
+      font-size: 12px;
+    }
+    .car-stage-3d {
+      top: 8px;
+      right: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+    }
+    .car-stage-step {
+      width: 36px;
+      height: 36px;
+      margin-top: -18px;
+    }
+    .car-stage-step.is-prev {
+      left: 8px;
+    }
+    .car-stage-step.is-next {
+      right: 8px;
+    }
+    .car-stage-credit {
+      right: 10px;
+      bottom: 8px;
+      left: 12px;
+      font-size: 10.5px;
     }
     .car-note {
       margin-top: 5px;

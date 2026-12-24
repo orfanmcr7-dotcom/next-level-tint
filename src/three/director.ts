@@ -1,6 +1,6 @@
 import { layoutTop } from "@/lib/layout";
 import { CAMERA_KEYS, KEYS, START, STATE_KEYS, type Pose } from "@/three/poses";
-import { stepOrbit, studio, studioPose, type StudioMode } from "@/three/studio";
+import { resetOrbit, stepOrbit, studio, studioPose, type StudioMode } from "@/three/studio";
 
 /**
  * Turns the scroll position into the scene's state, every frame.
@@ -92,6 +92,7 @@ export function createDirector({ reduced }: { reduced: boolean }) {
     return marks[marks.length - 1].pose;
   }
 
+  let lastStudio: StudioMode | null = null;
   function tick(now: number) {
     raf = requestAnimationFrame(tick);
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -119,6 +120,12 @@ export function createDirector({ reduced }: { reduced: boolean }) {
     }
     if (reduced || snap) sw = sw > 0.5 ? 1 : 0;
     if (!sw) mode = null;
+    // Another studio starts square on: the wrap studio's slow turntable, or a turn the visitor
+    // gave the car there, would otherwise leave the tint studio looking away from its window.
+    if (mode && mode !== lastStudio) {
+      if (lastStudio) resetOrbit();
+      lastStudio = mode;
+    }
     studio.mode = mode;
     studio.weight = sw;
     studio.wrap.keep = wrapAbove;

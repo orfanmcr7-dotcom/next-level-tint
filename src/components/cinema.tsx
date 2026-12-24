@@ -72,7 +72,12 @@ export function Cinema() {
       const tag = tintTag.current!;
       const t = points.tint;
       const inStudio = s.studioMode === "tint";
-      const show3 = inStudio ? Math.min(1, Math.max(0, (s.studioW - 0.7) / 0.3)) : Math.min(1, Math.max(0, s.glass * 1.4 - 0.4)) * (1 - s.dim);
+      // Hidden while a photo of the visitor's car stands in for the 3D one.
+      const show3 = inStudio
+        ? studio.photo
+          ? 0
+          : Math.min(1, Math.max(0, (s.studioW - 0.7) / 0.3))
+        : Math.min(1, Math.max(0, s.glass * 1.4 - 0.4)) * (1 - s.dim);
       let ok3 = false;
       if (t && show3 > 0) {
         const panel = document.querySelector<HTMLElement>(inStudio ? '[data-studio="tint"] .studio-panel' : "#tint .chapter-copy")?.getBoundingClientRect();

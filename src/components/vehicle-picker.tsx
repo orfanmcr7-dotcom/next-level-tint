@@ -2,11 +2,11 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExtern
 
 import { CarPhotoCard } from "@/components/car-photo";
 import { studios } from "@/content";
-import { setSky, setVehicle, SKIES, studio, type SkyId, type Vehicle } from "@/three/studio";
+import { setDraft, useDraft } from "@/lib/vehicle";
+import { setSky, SKIES, studio, type SkyId } from "@/three/studio";
 
 /* ------------------------------------------------------------------ the visitor's car */
 
-const CAR_KEY = "nlt-vehicle";
 const SKY_KEY = "nlt-sky";
 const FIRST_YEAR = 2000;
 const LAST_YEAR = 2026;
@@ -39,37 +39,6 @@ function loadCatalog() {
 }
 const madeIn = (m: Model, year: number) => m.spans.some(([a, b]) => year >= a && year <= b);
 
-/** Year, make and model as chosen so far, shared by the tint and wrap studios and kept between visits. */
-type Draft = { year: number | null; make: string | null; model: string | null };
-let draft: Draft = { year: null, make: null, model: null };
-const listeners = new Set<() => void>();
-function setDraft(next: Draft, vehicle?: Vehicle | null) {
-  draft = next;
-  if (vehicle !== undefined) {
-    setVehicle(vehicle);
-    try {
-      if (vehicle) localStorage.setItem(CAR_KEY, JSON.stringify(vehicle));
-      else localStorage.removeItem(CAR_KEY);
-    } catch {
-      // Private browsing can refuse storage; the pick still works for this visit.
-    }
-  }
-  for (const l of listeners) l();
-}
-try {
-  const v = JSON.parse(localStorage.getItem(CAR_KEY) ?? "null") as Vehicle | null;
-  if (v && typeof v.year === "number" && typeof v.make === "string" && typeof v.model === "string" && typeof v.body === "string") {
-    draft = { year: v.year, make: v.make, model: v.model };
-    setVehicle(v);
-  }
-} catch {
-  // Nothing saved, or something unreadable: start fresh.
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
-};
-const useDraft = () => useSyncExternalStore(subscribe, () => draft);
 
 export function VehiclePicker({ id }: { id: string }) {
   const c = studios.vehicle;
