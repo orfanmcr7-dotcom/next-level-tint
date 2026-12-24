@@ -937,236 +937,6 @@
     margin-left: 0;
   }
 
-  /* The visitor's car under the menus: name, body type, and the photo / 3D switch */
-  .car-photo {
-    display: grid;
-    gap: 1px;
-    margin-top: 10px;
-    padding: 9px 12px;
-    border: 1px solid #2a323b;
-    border-radius: 14px;
-    background: rgb(7 9 12 / 0.55);
-    font-size: 12.5px;
-    line-height: 1.4;
-    color: var(--color-muted);
-  }
-  .car-photo-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 10px;
-    min-width: 0;
-  }
-  .car-photo-name {
-    color: var(--color-fog);
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1.3;
-  }
-  .car-photo-body {
-    color: var(--color-accent);
-    font-weight: 600;
-  }
-  .car-photo-what {
-    overflow-wrap: anywhere;
-  }
-  .car-photo[data-state="loading"] .car-photo-what {
-    animation: car-photo-pulse 1.3s ease-in-out infinite;
-  }
-  .car-photo-count {
-    color: var(--color-faint);
-  }
-  .car-photo-swap {
-    padding: 4px 0;
-    color: var(--color-accent);
-    font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
-  }
-  .car-photo-swap:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-  @keyframes car-photo-in {
-    from {
-      opacity: 0;
-      transform: scale(1.04);
-    }
-  }
-  @keyframes car-photo-pulse {
-    50% {
-      opacity: 0.55;
-    }
-  }
-
-  /* The visitor's car, big, standing in for the 3D car beside the panel */
-  .car-stage {
-    --gutter: max(20px, calc((100vw - 1240px) / 2 + 20px));
-    position: absolute;
-    top: 92px;
-    right: var(--gutter);
-    bottom: 104px;
-    left: calc(var(--gutter) + min(27rem, 36vw) + 3vw);
-    display: grid;
-    place-items: center;
-    container-type: size;
-    pointer-events: none;
-  }
-  .studio-wrap .car-stage {
-    left: calc(var(--gutter) + min(31rem, 40vw) + 3vw);
-  }
-  .car-stage-frame {
-    position: relative;
-    width: min(100cqw, 100cqh * var(--ar));
-    aspect-ratio: var(--ar);
-    margin: 0;
-    overflow: hidden;
-    border: 1px solid rgb(255 255 255 / 0.12);
-    border-radius: 24px;
-    background: #10151b;
-    box-shadow:
-      0 40px 90px rgb(0 0 0 / 0.55),
-      0 0 0 6px rgb(255 255 255 / 0.03);
-    opacity: 0;
-    transform: translateY(18px) scale(0.97);
-    transition:
-      opacity 420ms ease,
-      transform 650ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .car-stage[data-on] .car-stage-frame {
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-  }
-  .car-stage-frame img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    animation: car-photo-in 0.5s ease both;
-  }
-  .car-stage-frame::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(to bottom, rgb(0 0 0 / 0.55), transparent 26%),
-      linear-gradient(to top, rgb(0 0 0 / 0.7), transparent 30%);
-    pointer-events: none;
-  }
-  .car-stage-tag {
-    position: absolute;
-    z-index: 1;
-    top: 16px;
-    left: 18px;
-    right: 180px;
-    display: grid;
-    gap: 1px;
-    text-shadow: 0 1px 8px rgb(0 0 0 / 0.6);
-  }
-  .car-stage-name {
-    color: #fff;
-    font-size: clamp(16px, 1.6vw, 22px);
-    font-weight: 800;
-    line-height: 1.15;
-    letter-spacing: -0.01em;
-  }
-  .car-stage-body {
-    color: var(--color-accent);
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .car-stage-credit {
-    position: absolute;
-    z-index: 1;
-    right: 16px;
-    bottom: 12px;
-    left: 18px;
-    color: rgb(255 255 255 / 0.78);
-    font-size: 11.5px;
-    line-height: 1.35;
-    text-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
-    overflow-wrap: anywhere;
-  }
-  .car-stage-credit a {
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-  .car-stage-credit a:hover {
-    color: #fff;
-  }
-  .car-stage-3d {
-    position: absolute;
-    z-index: 1;
-    top: 12px;
-    right: 12px;
-    padding: 9px 15px;
-    border: 1px solid rgb(255 255 255 / 0.16);
-    border-radius: 999px;
-    background: rgb(7 9 12 / 0.72);
-    color: var(--color-fog);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-  }
-  .car-stage-3d:hover {
-    background: rgb(20 26 33 / 0.9);
-  }
-  .car-stage-step {
-    position: absolute;
-    z-index: 1;
-    top: 50%;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    margin-top: -22px;
-    border: 1px solid rgb(255 255 255 / 0.16);
-    border-radius: 999px;
-    background: rgb(7 9 12 / 0.6);
-    color: #fff;
-    cursor: pointer;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-  }
-  .car-stage-step:hover {
-    background: rgb(20 26 33 / 0.88);
-  }
-  .car-stage-step.is-prev {
-    left: 12px;
-  }
-  .car-stage-step.is-next {
-    right: 12px;
-  }
-  .car-stage-step svg {
-    width: 18px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .car-stage-3d:focus-visible,
-  .car-stage-step:focus-visible,
-  .car-stage-credit a:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .car-photo[data-state="loading"] .car-photo-what,
-    .car-stage-frame img {
-      animation: none;
-    }
-    .car-stage-frame {
-      transform: none;
-      transition: opacity 200ms linear;
-    }
-  }
-
   /* The studios' backdrop picker, on the turn controls */
   .sky-pick {
     position: relative;
@@ -1955,55 +1725,6 @@
     .car-pick {
       margin-top: 10px;
     }
-    .car-photo {
-      margin-top: 8px;
-      padding: 7px 10px;
-    }
-    /* Between the turn buttons and the panel */
-    .car-stage,
-    .studio-wrap .car-stage {
-      top: 128px;
-      right: 10px;
-      bottom: calc(56svh + 20px);
-      left: 10px;
-    }
-    .car-stage-frame {
-      border-radius: 18px;
-    }
-    .car-stage-tag {
-      top: 10px;
-      left: 12px;
-      right: 130px;
-    }
-    .car-stage-name {
-      font-size: 15px;
-    }
-    .car-stage-body {
-      font-size: 12px;
-    }
-    .car-stage-3d {
-      top: 8px;
-      right: 8px;
-      padding: 7px 12px;
-      font-size: 12px;
-    }
-    .car-stage-step {
-      width: 36px;
-      height: 36px;
-      margin-top: -18px;
-    }
-    .car-stage-step.is-prev {
-      left: 8px;
-    }
-    .car-stage-step.is-next {
-      right: 8px;
-    }
-    .car-stage-credit {
-      right: 10px;
-      bottom: 8px;
-      left: 12px;
-      font-size: 10.5px;
-    }
     .car-note {
       margin-top: 5px;
     }
@@ -2286,6 +2007,9 @@
     line-height: 1;
     color: #fff;
   }
+  .tint-now-note {
+    display: block;
+  }
   .tint-note {
     margin-top: 10px;
     font-size: 13px;
@@ -2371,6 +2095,459 @@
     }
     .tint-tag-vlt {
       font-size: 24px;
+    }
+  }
+
+  /*
+   * The studios' option menu on phones (src/components/studio.tsx, useSheet): what's on the car
+   * at the top, big tabs, then one tab's options at a time in a list that scrolls on its own,
+   * and the quote button. "Bigger menu" pulls it up over the car; a pick drops it back down.
+   * On bigger screens the tab sections are invisible wrappers and the panel is as before.
+   */
+  .sheet-part {
+    display: contents;
+  }
+  @media (max-width: 1023px) and (max-aspect-ratio: 5/4), (max-width: 767px) {
+    .studio-panel.has-sheet {
+      height: clamp(360px, 60svh, 600px);
+      max-height: none;
+      padding: 0 14px 12px;
+      overflow: hidden;
+      transition: height 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .studio-panel.has-sheet.is-tall {
+      height: calc(100svh - 80px);
+    }
+    .studio-pin:has(.is-tall) .studio-hud {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .has-sheet > * {
+      order: 3;
+      flex-shrink: 0;
+    }
+    .has-sheet > .chapter-kicker {
+      display: none;
+    }
+    /* The tabs say what each part is for, so the heading is kept for screen readers only. */
+    .has-sheet > .studio-title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .has-sheet > .sheet-grow {
+      order: 0;
+    }
+    .has-sheet > .tint-now,
+    .has-sheet > .wrap-now,
+    .has-sheet > .wrap-est,
+    .has-sheet > .part-now {
+      order: 1;
+    }
+    .has-sheet > .sheet-tabs {
+      order: 2;
+    }
+    .has-sheet > .sheet-part {
+      order: 3;
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      margin: 0 -14px;
+      padding: 14px 14px 10px;
+      overflow-y: auto;
+      overscroll-behavior-y: auto;
+      scrollbar-width: none;
+      /* fades out at the bottom edge, a hint that the list goes on */
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+    }
+    .has-sheet > .sheet-part::-webkit-scrollbar {
+      display: none;
+    }
+    .has-sheet > .sheet-part > fieldset:first-child,
+    .has-sheet > .sheet-part > .wrap-panel {
+      margin-top: 0;
+    }
+    .has-sheet > .studio-actions {
+      order: 4;
+      margin-top: 10px;
+    }
+    .has-sheet .studio-actions .btn {
+      min-height: 52px;
+      font-size: 16px;
+    }
+    .has-sheet .studio-note,
+    .has-sheet .wrap-tabs {
+      display: none;
+    }
+
+    /* The handle: a grip and a label, the full width of the menu */
+    .sheet-grow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      width: calc(100% + 28px);
+      height: 44px;
+      margin: 0 -14px;
+      padding-top: 7px;
+      color: var(--color-muted);
+      font-size: 13px;
+      font-weight: 600;
+      touch-action: none;
+      cursor: pointer;
+    }
+    .sheet-grip {
+      width: 44px;
+      height: 5px;
+      border-radius: 99px;
+      background: #3a4550;
+    }
+    .sheet-grow-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sheet-grow svg {
+      width: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .sheet-grow:focus-visible,
+    .sheet-tab:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+    .sheet-tabs {
+      display: grid;
+      grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 10px;
+      padding: 4px;
+      border: 1px solid #222a32;
+      border-radius: 16px;
+      background: rgb(7 9 12 / 0.6);
+    }
+    .sheet-tab {
+      min-width: 0;
+      height: 46px;
+      padding: 0 4px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--color-muted);
+      cursor: pointer;
+      transition:
+        color 200ms,
+        background-color 200ms;
+    }
+    .sheet-tab[aria-selected="true"] {
+      background: #1e2831;
+      color: #fff;
+      box-shadow: inset 0 0 0 1px #34404b;
+    }
+
+    /* What's on the car, at the top */
+    .has-sheet > .tint-now,
+    .has-sheet > .part-now {
+      gap: 12px;
+      margin-top: 2px;
+      padding-top: 0;
+      border-top: 0;
+    }
+    .has-sheet .tint-now-note {
+      display: none;
+    }
+    .has-sheet > .part-now {
+      align-items: center;
+      min-height: 46px;
+    }
+    .has-sheet .tint-now-vlt {
+      font-size: 30px;
+    }
+    .has-sheet > .wrap-now {
+      gap: 12px;
+      margin-top: 2px;
+    }
+    .has-sheet > .wrap-est {
+      margin-top: 8px;
+      padding: 6px 10px;
+    }
+    .has-sheet .wswatch.wrap-now-swatch {
+      width: 46px;
+      height: 46px;
+    }
+
+    /* Your car */
+    .has-sheet .car-pick {
+      margin-top: 0;
+    }
+    .has-sheet .car-pick .studio-legend {
+      display: none;
+    }
+    .has-sheet .car-selects {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+    }
+    .has-sheet .car-select {
+      height: 54px;
+      padding-left: 16px;
+      border-radius: 14px;
+      font-size: 17px;
+    }
+    .has-sheet .car-select:last-child {
+      grid-column: 1 / -1;
+    }
+    .has-sheet .car-note {
+      margin-top: 12px;
+      font-size: 14px;
+    }
+
+    /* Windows, shades and parts: the tab or the line above already says what the list is */
+    .has-sheet .sheet-part > fieldset > .studio-legend {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .has-sheet .sheet-part > fieldset {
+      /* over the mt-* utility the fieldset carries for bigger screens */
+      margin-top: 0 !important;
+    }
+    .has-sheet .part-list {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+    }
+    .has-sheet .part-opt {
+      min-height: 62px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 15.5px;
+      white-space: normal;
+    }
+    .has-sheet .window-list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .has-sheet .window-list .part-opt {
+      min-height: 56px;
+    }
+
+    /* Shades */
+    .has-sheet .shade-help {
+      display: block;
+      margin: 0 0 12px;
+      font-size: 13.5px;
+    }
+    .has-sheet .shade-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+    }
+    .has-sheet .shade-opt {
+      width: auto;
+      min-height: 74px;
+      gap: 10px;
+      padding: 9px 5px 10px;
+      border-radius: 16px;
+      font-size: 16px;
+      letter-spacing: -0.03em;
+    }
+    .has-sheet .shade-glass {
+      height: 28px;
+      border-radius: 9px;
+    }
+
+    /* Colors */
+    .has-sheet .wrap-panel,
+    .has-sheet #wrap-panel-designs,
+    .has-sheet #wrap-panel-name {
+      flex: none;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+    }
+    .has-sheet .wrap-target-btn {
+      min-height: 54px;
+    }
+    .brand-row {
+      display: flex;
+      gap: 8px;
+    }
+    .has-sheet .brand-btn {
+      flex: 1;
+      min-width: 0;
+      min-height: 52px;
+      border-radius: 14px;
+      font-size: 15.5px;
+    }
+    .filter-btn {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 7px;
+      height: 52px;
+      padding: 0 14px;
+      border: 1px solid #2a323b;
+      border-radius: 14px;
+      background: rgb(7 9 12 / 0.6);
+      color: var(--color-fog);
+      font-size: 15.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-btn svg {
+      width: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+    }
+    .filter-btn[aria-expanded="true"] {
+      border-color: var(--color-accent);
+      background: rgb(130 229 229 / 0.1);
+    }
+    .filter-n {
+      display: inline-grid;
+      place-items: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 99px;
+      background: var(--color-accent);
+      color: #071012;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .has-sheet .wrap-tools {
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .has-sheet .wrap-tools:not([data-open]) {
+      display: none;
+    }
+    /* The count line is for when something is filtered: it carries the Clear button. */
+    .has-sheet .wrap-count:not(:has(.wrap-clear)) {
+      display: none;
+    }
+    .has-sheet .studio-search {
+      height: 52px;
+      border-radius: 14px;
+      font-size: 17px;
+    }
+    .has-sheet .chip-row,
+    .has-sheet .dot-row {
+      gap: 8px;
+      margin-inline: -14px;
+      padding: 2px 14px;
+    }
+    .has-sheet .fchip {
+      height: 44px;
+      padding: 0 17px;
+      font-size: 15.5px;
+    }
+    .has-sheet .fchip svg {
+      width: 16px;
+      height: 16px;
+    }
+    .has-sheet .fdot {
+      width: 44px;
+      height: 44px;
+    }
+    .has-sheet .wrap-count {
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    .has-sheet .wrap-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin: 12px 0 0;
+      padding: 4px;
+    }
+    .has-sheet .wrap-grid .wswatch {
+      border-radius: 14px;
+    }
+    .has-sheet .brand-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .has-sheet .brand-tile {
+      min-height: 76px;
+    }
+
+    /* Designs and name */
+    .has-sheet .design-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px;
+    }
+    .has-sheet .dcard-name {
+      font-size: 15.5px;
+    }
+    .has-sheet .wrap-fine {
+      font-size: 13px;
+    }
+  }
+  @media (max-height: 760px) {
+    .has-sheet .shade-help {
+      display: none;
+    }
+  }
+  /* Short phones: a little less menu and slimmer chrome, so the car still shows above it */
+  @media (max-height: 700px) and (max-width: 1023px) {
+    .studio-panel.has-sheet {
+      height: clamp(340px, 55svh, 600px);
+    }
+    .has-sheet .sheet-tabs {
+      margin-top: 8px;
+    }
+    .has-sheet .sheet-tab {
+      height: 44px;
+    }
+    .has-sheet .wswatch.wrap-now-swatch {
+      width: 40px;
+      height: 40px;
+    }
+    .has-sheet .tint-now-vlt {
+      font-size: 26px;
+    }
+    .has-sheet .studio-actions .btn {
+      min-height: 48px;
+    }
+    .has-sheet .shade-opt {
+      min-height: 66px;
+      gap: 8px;
+    }
+    .has-sheet .shade-glass {
+      height: 22px;
+    }
+  }
+  @media (max-width: 359px) {
+    .has-sheet .wrap-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .has-sheet .shade-opt {
+      font-size: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .studio-panel.has-sheet {
+      transition: none;
     }
   }
 

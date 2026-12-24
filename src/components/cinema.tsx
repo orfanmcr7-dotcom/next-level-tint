@@ -72,12 +72,7 @@ export function Cinema() {
       const tag = tintTag.current!;
       const t = points.tint;
       const inStudio = s.studioMode === "tint";
-      // Hidden while a photo of the visitor's car stands in for the 3D one.
-      const show3 = inStudio
-        ? studio.photo
-          ? 0
-          : Math.min(1, Math.max(0, (s.studioW - 0.7) / 0.3))
-        : Math.min(1, Math.max(0, s.glass * 1.4 - 0.4)) * (1 - s.dim);
+      const show3 = inStudio ? Math.min(1, Math.max(0, (s.studioW - 0.7) / 0.3)) : Math.min(1, Math.max(0, s.glass * 1.4 - 0.4)) * (1 - s.dim);
       let ok3 = false;
       if (t && show3 > 0) {
         const panel = document.querySelector<HTMLElement>(inStudio ? '[data-studio="tint"] .studio-panel' : "#tint .chapter-copy")?.getBoundingClientRect();
@@ -88,7 +83,10 @@ export function Cinema() {
         // Not enough room above the glass (under the nav or the turn buttons): hang the card below it.
         const hud = inStudio ? document.querySelector<HTMLElement>('[data-studio="tint"] .studio-hud')?.getBoundingClientRect() : null;
         const roof = Math.max(68, hud && hud.top < window.innerHeight * 0.3 ? hud.bottom : 0);
-        tag.classList.toggle("is-below", t.y - 112 * (t.scale ?? 1) < roof + 6);
+        const hang = t.y - 112 * (t.scale ?? 1) < roof + 6;
+        tag.classList.toggle("is-below", hang);
+        // Hung below the glass, the card would sit over the options on a short phone: leave it out.
+        if (hang && t.y + 104 * (t.scale ?? 1) > below) ok3 = false;
       }
       const o3 = ok3 ? show3 : 0;
       tag.style.opacity = o3.toFixed(3);

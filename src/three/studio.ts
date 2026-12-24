@@ -98,8 +98,6 @@ export const studio = {
   },
   /** The visitor's car, shown in the tint and wrap studios on a body of the same shape. */
   vehicle: null as Vehicle | null,
-  /** A photo of the visitor's car is showing in the tint and wrap studios: the 3D car steps aside. */
-  photo: false,
   /**
    * Camera views fitted to the body on screen, written by the scene when it swaps the car;
    * null while the Range Rover is on, which uses the views above.
@@ -179,12 +177,6 @@ export function pickWrap(look: WrapLook) {
 
 export function setVehicle(v: Vehicle | null) {
   studio.vehicle = v;
-  studio.version++;
-}
-
-export function setPhotoView(on: boolean) {
-  if (studio.photo === on) return;
-  studio.photo = on;
   studio.version++;
 }
 

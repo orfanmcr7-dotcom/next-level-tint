@@ -232,20 +232,8 @@ export const studios = {
     clear: "Back to the Range Rover",
     clearSame: "Clear",
     bodies: { s: "sedan", h: "hatchback", c: "coupe", u: "SUV", p: "pickup", v: "van", n: "SUV" } as Record<string, string>,
-    shownOn: "The 3D car is our {body}, the same shape as yours. We fit the film to your exact car.",
-    minivan: "The 3D car is our SUV, the closest shape we have to a minivan. We fit the film to your exact car.",
-    bodyNames: { s: "Sedan", h: "Hatchback or wagon", c: "Coupe or convertible", u: "SUV", p: "Pickup truck", v: "Van", n: "Minivan" } as Record<string, string>,
-    photoFinding: "Finding a photo of your car…",
-    photoNone: "We couldn't find a free photo of this one. We'll still fit the film to your exact car.",
-    photoUnreachable: "Photos of your car can't load here. Open our website to see them.",
-    photoBy: "By",
-    photoVia: "via",
-    photoPrev: "Previous photo",
-    photoNext: "Next photo",
-    see3d: "Try the film in 3D",
-    seePhoto: "Show my car's photo",
-    photoYear: "Photo shows a",
-    photoCount: "{n} photos, use the arrows",
+    shownOn: "Shown on our {body}, the same shape as yours. We fit the film to your exact car.",
+    minivan: "Shown on our SUV, the closest shape we have to a minivan. We fit the film to your exact car.",
     help: "Pick yours to see it on a car shaped like it.",
   },
   /** Backdrops behind the car in the studios. */
@@ -262,6 +250,17 @@ export const studios = {
   },
   /** Turn controls over the car. */
   hud: { hint: "Drag to turn", hintTouch: "Swipe sideways to turn", left: "Turn the car left", right: "Turn the car right", whole: "View whole car" },
+  /** The phone option menu: big tabs, and a button that pulls it up over the car for more room. */
+  sheet: {
+    label: "Options",
+    grow: "Bigger menu",
+    shrink: "Show the car",
+    car: "Your car",
+    windows: "Windows",
+    shade: "Shade",
+    name: "Name",
+    filters: "Filters",
+  },
 };
 
 export const services = {

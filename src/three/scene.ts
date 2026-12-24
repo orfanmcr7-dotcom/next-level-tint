@@ -940,7 +940,6 @@ export async function createScene(opts: SceneOptions) {
   // Swapping the car for the visitor's body shape: the one on now drains away from the roof
   // down, then the next pours in from the floor up, as the car first arrived.
   let bodyPhase: "idle" | "out" | "in" = "idle";
-  let photoK = 1;
   let bodyStart = 0;
   let nextBody: Body = main;
   // The studios' backdrop fades in over the scroll film's sky; a new pick fades the old one out first.
@@ -1000,13 +999,9 @@ export async function createScene(opts: SceneOptions) {
       bodyK = Math.min(1, (now - bodyStart) / 950);
       if (bodyK >= 1) bodyPhase = "idle";
     }
-    // While a photo of the visitor's car shows in a studio, the 3D car dissolves away under it.
-    const photoGoal = studio.photo && inShapeStudio ? 0 : 1;
-    photoK = reduced ? photoGoal : photoK + (photoGoal - photoK) * (1 - Math.exp((-Math.max(0, dt) / 1000) * 6));
-    if (Math.abs(photoK - photoGoal) < 0.002) photoK = photoGoal;
-    const bodyE = bodyK * bodyK * (3 - 2 * bodyK) * photoK;
+    const bodyE = bodyK * bodyK * (3 - 2 * bodyK);
     shared.uReveal.value = (1 - Math.pow(1 - reveal, 2.2)) * bodyE;
-    shadow.setOpacity(0.92 * Math.min(1, Math.max(0, reveal * 1.6 - 0.4)) * Math.min(1, 0.25 + bodyE) * photoK);
+    shadow.setOpacity(0.92 * Math.min(1, Math.max(0, reveal * 1.6 - 0.4)) * Math.min(1, 0.25 + bodyE));
 
     // Under reduced motion only redraw when something actually changed.
     const key = reduced

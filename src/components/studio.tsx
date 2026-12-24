@@ -1,10 +1,19 @@
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
-import { CarStage } from "@/components/car-photo";
 import { SkyPicker, VehiclePicker } from "@/components/vehicle-picker";
 import { Words } from "@/components/words";
 import { scrollToSection } from "@/lib/layout";
-import { showPhoto } from "@/lib/car-photo-view";
 import { fillQuoteVehicle } from "@/lib/vehicle";
 import { studios, tintShades } from "@/content";
 import { getDirector } from "@/three/director";
@@ -47,6 +56,66 @@ import {
   type WrapFilm,
 } from "@/wrap-library";
 
+/* ------------------------------------------------------------------ the phone option menu */
+
+/** Phones and portrait tablets: the car on top and the panel below as an option menu (the CSS uses the same query). */
+const PHONE_QUERY = "(max-width: 1023px) and (max-aspect-ratio: 5/4), (max-width: 767px)";
+function usePhone() {
+  return useSyncExternalStore(
+    (change) => {
+      const m = window.matchMedia(PHONE_QUERY);
+      m.addEventListener("change", change);
+      return () => m.removeEventListener("change", change);
+    },
+    () => window.matchMedia(PHONE_QUERY).matches,
+  );
+}
+
+type SheetTab = { id: string; label: string };
+/**
+ * A studio's phone menu: big tabs with one tab's options at a time, which can be pulled up
+ * over the car for more room. A pick drops it back down so the car shows the result.
+ */
+type Sheet = {
+  phone: boolean;
+  tab: string;
+  setTab: (tab: string) => void;
+  tall: boolean;
+  setTall: (tall: boolean) => void;
+  /** A pick was made: drop the menu back down so the car shows it. */
+  done: () => void;
+};
+function useSheet(first: string): Sheet {
+  const phone = usePhone();
+  const [tab, setTab] = useState(first);
+  const [tall, setTall] = useState(false);
+  return { phone, tab, setTab, tall, setTall, done: () => setTall(false) };
+}
+
+const SheetContext = createContext<{ on: boolean; tab: string; id: string }>({ on: false, tab: "", id: "" });
+
+/** One tab of the phone menu. On bigger screens it's an invisible wrapper and everything shows at once. */
+function Part({ tab, children }: { tab: string; children: ReactNode }) {
+  const s = useContext(SheetContext);
+  return (
+    <div
+      className="sheet-part"
+      {...(s.on && { id: `${s.id}-part-${tab}`, role: "tabpanel", "aria-labelledby": `${s.id}-tab-${tab}` })}
+      hidden={(s.on && s.tab !== tab) || undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Chevron({ up }: { up: boolean }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d={up ? "M5 12.5 10 7.5 15 12.5" : "M5 7.5 10 12.5 15 7.5"} />
+    </svg>
+  );
+}
+
 /**
  * A section where the visitor drives the 3D car. While it fills the screen the camera is
  * theirs: drag (or swipe sideways) to turn the car, use the buttons, or pick something in
@@ -60,6 +129,8 @@ function Studio({
   title,
   body,
   className = "",
+  tabs,
+  sheet,
   children,
 }: {
   id: string;
@@ -69,6 +140,9 @@ function Studio({
   title: string;
   body: string;
   className?: string;
+  /** The phone menu's tabs, for a studio that has one. */
+  tabs?: SheetTab[];
+  sheet?: Sheet;
   children: ReactNode;
 }) {
   const section = useRef<HTMLElement>(null);
@@ -76,10 +150,25 @@ function Studio({
   const [three] = useState(supportsWebGL2);
   const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
   const hud = studios.hud;
+  const sh = studios.sheet;
+  const menu = !!sheet?.phone;
+  // The handle at the top of the phone menu: tap it, or swipe it up or down.
+  const swipe = useRef<{ y: number; used: boolean } | null>(null);
+  const tabRow = useRef<HTMLDivElement>(null);
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!tabs?.length || !sheet) return;
+    const i = tabs.findIndex((t) => t.id === sheet.tab);
+    const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, Home: -i, End: tabs.length - 1 - i };
+    if (!(e.key in step)) return;
+    e.preventDefault();
+    const next = tabs[(i + step[e.key] + tabs.length) % tabs.length].id;
+    sheet.setTab(next);
+    tabRow.current?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
+  };
 
   useEffect(() => {
     const offStudio = getDirector().addStudio(section.current!, mode);
-    const offDrag = three ? bindDrag(pin.current!, (t) => !!t.closest(".studio-panel, .studio-hud, .car-stage-frame")) : () => {};
+    const offDrag = three ? bindDrag(pin.current!, (t) => !!t.closest(".studio-panel, .studio-hud")) : () => {};
     return () => {
       offStudio();
       offDrag();
@@ -89,7 +178,7 @@ function Studio({
   return (
     <section ref={section} id={id} data-studio={mode} className={`studio ${className}`} aria-labelledby={`${id}-title`}>
       <div ref={pin} className="studio-pin">
-        <div className="studio-panel" data-fly="">
+        <div className={`studio-panel${menu ? " has-sheet" : ""}${menu && sheet!.tall ? " is-tall" : ""}`} data-fly="">
           <p className="chapter-kicker">
             <span>{String(index).padStart(2, "0")}</span>
             <span>{kicker}</span>
@@ -98,30 +187,76 @@ function Studio({
             <Words text={title} />
           </h2>
           <p className="studio-body">{body}</p>
-          {children}
+          {menu && (
+            <>
+              <button
+                type="button"
+                className="sheet-grow"
+                aria-expanded={sheet!.tall}
+                onPointerDown={(e) => {
+                  // A touch keeps sending its moves here (it's captured by the element it began on).
+                  swipe.current = { y: e.clientY, used: false };
+                }}
+                onPointerMove={(e) => {
+                  const s = swipe.current;
+                  if (!s || s.used || Math.abs(e.clientY - s.y) < 24) return;
+                  s.used = true;
+                  sheet!.setTall(e.clientY < s.y);
+                }}
+                onClick={() => {
+                  if (swipe.current?.used) swipe.current = null;
+                  else sheet!.setTall(!sheet!.tall);
+                }}
+              >
+                <span className="sheet-grip" aria-hidden="true" />
+                <span className="sheet-grow-label">
+                  <Chevron up={!sheet!.tall} />
+                  {sheet!.tall ? sh.shrink : sh.grow}
+                </span>
+              </button>
+              {tabs && tabs.length > 1 && (
+              <div
+                ref={tabRow}
+                className="sheet-tabs"
+                role="tablist"
+                aria-label={sh.label}
+                style={{ "--n": tabs!.length } as CSSProperties}
+                onKeyDown={onTabKey}
+              >
+                {tabs!.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    className="sheet-tab"
+                    data-tab={t.id}
+                    id={`${id}-tab-${t.id}`}
+                    aria-selected={sheet!.tab === t.id}
+                    aria-controls={`${id}-part-${t.id}`}
+                    tabIndex={sheet!.tab === t.id ? 0 : -1}
+                    onClick={() => sheet!.setTab(t.id)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              )}
+            </>
+          )}
+          <SheetContext.Provider value={{ on: menu, tab: sheet?.tab ?? "", id }}>{children}</SheetContext.Provider>
         </div>
-        {(mode === "tint" || mode === "wrap") && <CarStage />}
         {three && (
           <div className="studio-hud" role="group" aria-label="Turn the car">
-            <button type="button" className="hud-btn" aria-label={hud.left} onClick={() => {
-              showPhoto(false);
-              nudge(35);
-            }}>
+            <button type="button" className="hud-btn" aria-label={hud.left} onClick={() => nudge(35)}>
               <Arrow dir="left" />
             </button>
             <span className="hud-hint" aria-hidden="true">
               {touch ? hud.hintTouch : hud.hint}
             </span>
-            <button type="button" className="hud-btn" aria-label={hud.right} onClick={() => {
-              showPhoto(false);
-              nudge(-35);
-            }}>
+            <button type="button" className="hud-btn" aria-label={hud.right} onClick={() => nudge(-35)}>
               <Arrow dir="right" />
             </button>
-            <button type="button" className="hud-btn hud-whole" onClick={() => {
-              showPhoto(false);
-              viewWhole(mode);
-            }}>
+            <button type="button" className="hud-btn hud-whole" onClick={() => viewWhole(mode)}>
               {hud.whole}
             </button>
             <SkyPicker id={`${id}-sky`} />
@@ -179,6 +314,14 @@ export function TintStudio() {
   const [three] = useState(supportsWebGL2);
   const winRow = useRef<HTMLDivElement>(null);
   const shadeRow = useRef<HTMLDivElement>(null);
+  // On phones: open on the shades, with the front side windows already chosen.
+  const sheet = useSheet("shade");
+  const sh = studios.sheet;
+  const tabs = [
+    { id: "car", label: sh.car },
+    { id: "windows", label: sh.windows },
+    { id: "shade", label: sh.shade },
+  ];
   const current = c.windows.find((w) => w.id === win)!;
   const short = (g: GlassId | TintWindow) => c.windows.find((w) => w.id === g)!.short;
   const sideAndBack = [vlts.front, vlts.rear, vlts.back];
@@ -190,13 +333,15 @@ export function TintStudio() {
   const chooseWindow = (id: TintWindow) => {
     setWin(id);
     pickWindow(id);
-    showPhoto(false);
+    // On a phone the next step is the shade for that window.
+    sheet.setTab("shade");
+    sheet.done();
     setSaid(`${c.windows.find((w) => w.id === id)!.name}: ${label(id === "full" ? vlts.front : vlts[id])}.`);
     centerChip(winRow.current, winRow.current?.querySelector<HTMLElement>(`[data-win="${id}"]`));
   };
   const chooseShade = (v: number) => {
     setShade(v);
-    showPhoto(false);
+    sheet.done();
     setVlts({ ...studio.tint.vlt });
     setSaid(`${label(v)} on the ${current.short.toLowerCase()}.`);
     centerChip(shadeRow.current, shadeRow.current?.querySelector<HTMLElement>(`[data-vlt="${v}"]`));
@@ -204,8 +349,11 @@ export function TintStudio() {
   const summary = GLASS.map((g) => `${short(g)} ${label(vlts[g])}`).join(", ");
 
   return (
-    <Studio id={c.id} mode="tint" index={1} kicker={c.kicker} title={c.title} body={c.body} className="studio-tint">
-      <VehiclePicker id="tint-car" />
+    <Studio id={c.id} mode="tint" index={1} kicker={c.kicker} title={c.title} body={c.body} className="studio-tint" tabs={tabs} sheet={sheet}>
+      <Part tab="car">
+        <VehiclePicker id="tint-car" />
+      </Part>
+      <Part tab="windows">
       <fieldset className="mt-4 min-w-0">
         <legend className="studio-legend">{c.windowsLabel}</legend>
         <div ref={winRow} className="part-list window-list">
@@ -217,6 +365,8 @@ export function TintStudio() {
           ))}
         </div>
       </fieldset>
+      </Part>
+      <Part tab="shade">
       <fieldset className="mt-4 min-w-0">
         <legend className="studio-legend">{c.shadesLabel}</legend>
         <p className="shade-help">{c.vltHelp}</p>
@@ -230,13 +380,14 @@ export function TintStudio() {
           ))}
         </div>
       </fieldset>
+      </Part>
       <div className="tint-now">
         <span className="readout tint-now-vlt">{shown === null ? c.mixed : label(shown)}</span>
         <span className="min-w-0">
           <span className="block font-semibold">
             {shown === null ? current.name : shade ? `${shade.name} · ${current.short}` : `${c.factory} · ${current.short}`}
           </span>
-          <span className="block text-sm leading-snug text-muted">{shown === null ? c.mixedNote : shade ? shade.note : c.factoryNote}</span>
+          <span className="tint-now-note text-sm leading-snug text-muted">{shown === null ? c.mixedNote : shade ? shade.note : c.factoryNote}</span>
         </span>
       </div>
       <p className="tint-note">{win === "windshield" || win === "front" ? current.note : c.law}</p>
@@ -266,6 +417,7 @@ export function PpfStudio() {
   const list = useRef<HTMLDivElement>(null);
   const current = c.parts.find((p) => p.id === part)!;
   const [three] = useState(supportsWebGL2);
+  const sheet = useSheet("parts");
 
   useEffect(() => {
     studio.ppf.label = current.name;
@@ -275,11 +427,13 @@ export function PpfStudio() {
     setPart(id);
     pickPart(id);
     setSaid(`${c.parts.find((p) => p.id === id)!.name} selected.`);
+    sheet.done();
     centerChip(list.current, list.current?.querySelector<HTMLElement>(`[data-part="${id}"]`));
   };
 
   return (
-    <Studio id={c.id} mode="ppf" index={2} kicker={c.kicker} title={c.title} body={c.body}>
+    <Studio id={c.id} mode="ppf" index={2} kicker={c.kicker} title={c.title} body={c.body} sheet={sheet}>
+      <Part tab="parts">
       <fieldset className="mt-5 min-w-0">
         <legend className="studio-legend">{c.partsLabel}</legend>
         <div ref={list} className="part-list">
@@ -291,6 +445,7 @@ export function PpfStudio() {
           ))}
         </div>
       </fieldset>
+      </Part>
       <div className="part-now">
         <span className="part-now-dot" aria-hidden="true" />
         <span>
@@ -402,6 +557,8 @@ export function WrapStudio() {
   // Nothing goes on the car until the visitor picks something, so the scroll film's color stays.
   const [touched, setTouched] = useState(false);
   const [tab, setTab] = useState<WrapTab>("colors");
+  // On phones the menu's tabs are "Your car" and these three, colors first.
+  const sheet = useSheet("colors");
   const [brand, setBrand] = useState<BrandId | "all">("3m");
   const [brandsOpen, setBrandsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -432,11 +589,9 @@ export function WrapStudio() {
   useEffect(() => {
     if (!touched) return;
     pickWrap({ ...look(base), design: design.shader, accent: hasAccent ? look(accent) : undefined });
-    showPhoto(false);
   }, [touched, base, accent, design, hasAccent]);
   useEffect(() => {
     setWrapText({ value: text.trim(), font: fontCss, color: textHex });
-    if (text.trim()) showPhoto(false);
   }, [text, fontCss, textHex]);
 
   const counts = useMemo(() => {
@@ -462,12 +617,14 @@ export function WrapStudio() {
     else setBaseId(f.id);
     setChosen((v) => ({ ...v, [which]: true }));
     setTouched(true);
+    sheet.done();
     setSaid(`${filmName(f)} ${which === "accent" ? "on the design" : "on the car"}.`);
   };
 
   const chooseDesign = (d: Design) => {
     setDesignId(d.id);
     setTouched(true);
+    sheet.done();
     const b = chosen.base ? base : BY_ID.get(d.base)!;
     if (!chosen.base) setBaseId(d.base);
     if (!chosen.accent) {
@@ -480,9 +637,19 @@ export function WrapStudio() {
     setSaid(`${d.name} on the car.`);
   };
 
+  /** Open a wrap tab, on the phone menu too. */
+  const openTab = (t: WrapTab) => {
+    setTab(t);
+    sheet.setTab(t);
+  };
+  const openSheet = (t: string) => {
+    if (t === "car") sheet.setTab("car");
+    else openTab(t as WrapTab);
+  };
+
   const editColor = (which: "base" | "accent") => {
     setTarget(which);
-    setTab("colors");
+    openTab("colors");
   };
 
   const pickBrand = (b: BrandId | "all") => {
@@ -520,7 +687,7 @@ export function WrapStudio() {
     if (!(e.key in step)) return;
     e.preventDefault();
     const next = WRAP_TABS[(i + step[e.key] + WRAP_TABS.length) % WRAP_TABS.length];
-    setTab(next);
+    openTab(next);
     tabRow.current?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
   };
 
@@ -534,10 +701,29 @@ export function WrapStudio() {
   };
 
   const tabLabel: Record<WrapTab, string> = { colors: c.tabs.colors, designs: c.tabs.designs, name: c.tabs.name };
+  const sheetTabs = [{ id: "car", label: studios.sheet.car }, ...WRAP_TABS.map((t) => ({ id: t, label: t === "name" ? studios.sheet.name : tabLabel[t] }))];
+  // On phones the search, finishes and color families fold away behind a Filters button, so
+  // the colors themselves come first.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtering = [query.trim(), finish !== "all", family, onlySaved].filter(Boolean).length;
+  const phoneSheet = { ...sheet, setTab: openSheet };
+
+  const brandButton = (
+    <button type="button" className="brand-btn" aria-expanded={brandsOpen} aria-controls="wrap-brands" onClick={() => setBrandsOpen((v) => !v)}>
+      <span className="text-faint">{c.brandLabel}</span>
+      <span className="min-w-0 flex-1 truncate font-semibold">{brandInfo ? [brandInfo.name, brandInfo.film].filter(Boolean).join(" · ") : c.allBrands}</span>
+      <span className="tabular-nums text-faint">{brandInfo ? (counts.get(brandInfo.id) ?? "…") : films.length}</span>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" className="brand-caret">
+        <path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
 
   return (
-    <Studio id={c.id} mode="wrap" index={3} kicker={c.kicker} title={c.title} body={c.body} className="studio-wrap">
-      <VehiclePicker id="wrap-car" />
+    <Studio id={c.id} mode="wrap" index={3} kicker={c.kicker} title={c.title} body={c.body} className="studio-wrap" tabs={sheetTabs} sheet={phoneSheet}>
+      <Part tab="car">
+        <VehiclePicker id="wrap-car" />
+      </Part>
       <div className="wrap-now">
         <span className="wrap-now-chips" aria-hidden="true">
           <span className="wswatch wrap-now-swatch" data-effect={base.effect} data-line={lineKey(base)} style={swatchStyle(base)} />
@@ -577,13 +763,14 @@ export function WrapStudio() {
             aria-controls={`wrap-panel-${t}`}
             tabIndex={tab === t ? 0 : -1}
             className="wrap-tab"
-            onClick={() => setTab(t)}
+            onClick={() => openTab(t)}
           >
             {tabLabel[t]}
           </button>
         ))}
       </div>
 
+      <Part tab={tab}>
       {tab === "colors" && (
         <div className="wrap-panel" role="tabpanel" id="wrap-panel-colors" aria-labelledby="wrap-tab-colors">
           {hasAccent && (
@@ -603,14 +790,22 @@ export function WrapStudio() {
             </div>
           )}
 
-          <button type="button" className="brand-btn" aria-expanded={brandsOpen} aria-controls="wrap-brands" onClick={() => setBrandsOpen((v) => !v)}>
-            <span className="text-faint">{c.brandLabel}</span>
-            <span className="min-w-0 flex-1 truncate font-semibold">{brandInfo ? [brandInfo.name, brandInfo.film].filter(Boolean).join(" · ") : c.allBrands}</span>
-            <span className="tabular-nums text-faint">{brandInfo ? (counts.get(brandInfo.id) ?? "…") : films.length}</span>
-            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" className="brand-caret">
-              <path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          {sheet.phone ? (
+            <div className="brand-row">
+              {brandButton}
+              {!brandsOpen && (
+                <button type="button" className="filter-btn" aria-expanded={filtersOpen} aria-controls="wrap-filters" onClick={() => setFiltersOpen((v) => !v)}>
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M3.5 5.5h13M6 10h8M8.5 14.5h3" />
+                  </svg>
+                  {studios.sheet.filters}
+                  {filtering > 0 && <span className="filter-n tabular-nums">{filtering}</span>}
+                </button>
+              )}
+            </div>
+          ) : (
+            brandButton
+          )}
 
           {brandsOpen ? (
             <ul id="wrap-brands" className="brand-grid" aria-label={c.brandLabel}>
@@ -630,7 +825,7 @@ export function WrapStudio() {
             </ul>
           ) : (
             <>
-              <div className="wrap-tools">
+              <div className="wrap-tools" id="wrap-filters" data-open={filtersOpen || undefined}>
                 <label className="sr-only" htmlFor="wrap-search">
                   {c.search}
                 </label>
@@ -826,15 +1021,22 @@ export function WrapStudio() {
             ))}
           </div>
           {three && (
-            <button type="button" className="btn btn-ghost mt-4" onClick={() => {
-              showPhoto(false);
-              turnTo(52);
-            }} disabled={!text.trim()}>
+            <button
+              type="button"
+              className="btn btn-ghost mt-4"
+              onClick={() => {
+                sheet.done();
+                turnTo(52);
+              }}
+              disabled={!text.trim()}
+            >
               {c.nameSee}
             </button>
           )}
         </div>
       )}
+
+      </Part>
 
       {!three && <p className="mt-2 text-xs text-faint">{c.noWebgl}</p>}
       <div className="studio-actions">
