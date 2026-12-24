@@ -1,6 +1,6 @@
 /**
- * Background music: an original loop ("After Dark", public/audio), a hard
- * drill-style beat made for the site.
+ * Background music: an original loop ("Midnight Glass", public/audio), a
+ * melodic trap instrumental made for the site.
  *
  * Browsers only allow sound after the visitor taps, clicks or presses a key,
  * so the music starts on that first gesture and fades in. The loop plays
@@ -14,9 +14,9 @@
 
 export type MusicState = "idle" | "loading" | "playing" | "off";
 
-const SRC = `${import.meta.env.BASE_URL}audio/after-dark.mp3`;
+const SRC = `${import.meta.env.BASE_URL}audio/midnight-glass.mp3`;
 const LOOP_START = 0.25; // seconds into the file
-const LOOP_LENGTH = 2352000 / 44100; // exactly 32 bars at 144 BPM
+const LOOP_LENGTH = 2257920 / 44100; // exactly 32 bars at 150 BPM
 const VOLUME = 0.9;
 const KEY = "nlt-sound";
 
